@@ -94,9 +94,10 @@ class TelemetryClient(
                 return
             }
             val wasOnline = mutableState.value is LinkState.Online
+            // Before the state changes: whoever sees it may ask for a retry at once.
+            while (retry.tryReceive().isSuccess) Unit
             mutableState.value = LinkState.Offline(offlineReason(end, wasOnline))
             if (wasOnline && now() - startedAt >= 1_000) attempt = 0
-            while (retry.tryReceive().isSuccess) Unit
             val asked = withTimeoutOrNull(timing.backoff(attempt)) { retry.receive() } != null
             attempt = if (asked) 0 else attempt + 1
         }

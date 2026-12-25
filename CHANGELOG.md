@@ -2,6 +2,12 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org).
 
+## [0.7.1] - 2026-12-25
+
+### Fixed
+
+- A tap on "Retry" right after the connection broke could be ignored. Details: [docs/changes/2026-12-25-retry-fix-and-tests.md](docs/changes/2026-12-25-retry-fix-and-tests.md)
+
 ## [0.7.0] - 2026-12-25
 
 ### Added

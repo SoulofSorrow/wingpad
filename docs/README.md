@@ -12,3 +12,4 @@
 | [changes/2026-12-25-layout-icons-banner.md](changes/2026-12-25-layout-icons-banner.md) | Layout editor, icons on the buttons, banner |
 | [changes/2026-12-25-review-fixes.md](changes/2026-12-25-review-fixes.md) | Fixes from the code review, comparison with the whole protocol |
 | [changes/2026-12-25-assist-page-power-panel.md](changes/2026-12-25-assist-page-power-panel.md) | Page for flight assists, panel for power systems |
+| [changes/2026-12-25-retry-fix-and-tests.md](changes/2026-12-25-retry-fix-and-tests.md) | Lost retry fixed, tests for pickers and error messages |

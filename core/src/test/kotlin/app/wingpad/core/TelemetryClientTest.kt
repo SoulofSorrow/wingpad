@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import sc.game.telemetry.v1.Api.TriggerGameActionStatus
 import java.net.InetAddress
 import java.net.ServerSocket
 
@@ -129,6 +130,64 @@ class TelemetryClientTest {
         scenario(server, client) {
             client.telemetry.filterNotNull().first()
             assertEquals(emptyList<GameAction>(), client.actions.value)
+        }
+    }
+
+    @Test
+    fun `each way to fail has its own reason`() {
+        val reasons = mapOf(
+            Status.UNAVAILABLE.withDescription("no passphrase configured") to OfflineReason.NO_PASSPHRASE_YET,
+            Status.UNAVAILABLE to OfflineReason.UNREACHABLE,
+            Status.DEADLINE_EXCEEDED to OfflineReason.NO_ANSWER,
+        )
+        for ((failure, reason) in reasons) {
+            val server = MockGameServer(passphrase = "secret").apply { listFailure = failure }
+            val client = client(server.port)
+            scenario(server, client) {
+                assertEquals(reason, client.state.first { (it as? LinkState.Offline)?.reason != null }.let { (it as LinkState.Offline).reason })
+            }
+        }
+    }
+
+    @Test
+    fun `a stream the server does not know means it is not the game`() {
+        val server = MockGameServer(passphrase = "secret")
+        val client = client(server.port)
+        scenario(server, client) {
+            client.telemetry.filterNotNull().first()
+            server.endStreams(Status.UNIMPLEMENTED)
+            assertEquals(LinkState.Offline(OfflineReason.NOT_THE_GAME), client.state.first { it is LinkState.Offline })
+        }
+    }
+
+    @Test
+    fun `every answer to a press is told apart`() {
+        val server = MockGameServer(passphrase = "secret")
+        val client = client(server.port)
+        scenario(server, client) {
+            client.telemetry.filterNotNull().first()
+            val answers = mapOf(
+                TriggerGameActionStatus.TRIGGER_GAME_ACTION_STATUS_MAP_INACTIVE to TriggerResult.MAP_INACTIVE,
+                TriggerGameActionStatus.TRIGGER_GAME_ACTION_STATUS_RATE_LIMITED to TriggerResult.RATE_LIMITED,
+                TriggerGameActionStatus.TRIGGER_GAME_ACTION_STATUS_FILTERED to TriggerResult.FILTERED,
+                TriggerGameActionStatus.TRIGGER_GAME_ACTION_STATUS_UNSPECIFIED to TriggerResult.FAILED,
+            )
+            for ((answer, result) in answers) {
+                server.triggerAnswer = answer
+                assertEquals(result, client.trigger("v_lights"))
+            }
+            val failures = mapOf(
+                Status.UNAUTHENTICATED to TriggerResult.BAD_PASSPHRASE,
+                Status.UNAVAILABLE to TriggerResult.NOT_CONNECTED,
+                Status.RESOURCE_EXHAUSTED to TriggerResult.RATE_LIMITED,
+                Status.INTERNAL to TriggerResult.FAILED,
+            )
+            for ((failure, result) in failures) {
+                server.triggerFailure = failure
+                assertEquals(result, client.trigger("v_lights"))
+            }
+            server.mute = true
+            assertEquals(TriggerResult.NO_ANSWER, client.trigger("v_lights"))
         }
     }
 

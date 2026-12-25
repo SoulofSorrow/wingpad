@@ -30,6 +30,7 @@ import app.wingpad.core.SplitLayout
 import app.wingpad.mock.MockGameServer
 import app.wingpad.ui.actionIcon
 import app.wingpad.ui.deckColumns
+import io.grpc.Status
 import java.io.File
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -42,6 +43,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import sc.game.telemetry.v1.Api.TriggerGameActionStatus
 
 /** Drives the real activity in demo mode. Screenshots land in `app/build/screens`. */
 @RunWith(RobolectricTestRunner::class)
@@ -181,6 +183,109 @@ class AppTest {
         assertFalse(screen.onNode(hasContentDescription("Fahrwerk")).isPresent())
         val saved = SettingsStore(RuntimeEnvironment.getApplication()).settings.value.layout
         assertFalse("v_toggle_landing_system" in saved.buttons(DeckPage.FLIGHT))
+    }
+
+    @Test
+    @Config(qualifiers = "de-sw800dp-w1280dp-h800dp-land-hdpi")
+    fun `a button is searched and added`() {
+        startDemo()
+        screen.onNodeWithText("Deck").performClick()
+        advance()
+        screen.onNodeWithText("Eigene").performScrollTo().performClick()
+        advance()
+        screen.onNodeWithText("Bearbeiten").performClick()
+        advance()
+        screen.onNodeWithText("+ Taste").performClick()
+        advance()
+        screen.onNodeWithText("Aktionen suchen").performTextInput("gibt es nicht")
+        advance()
+        screen.onNodeWithText("Keine Aktion passt zu deiner Suche.").assertIsDisplayed()
+        screen.onNodeWithText("gibt es nicht").performTextReplacement("fahrwerk")
+        advance()
+        screen.onNodeWithText("Fahrwerk").performClick()
+        advance()
+        val saved = SettingsStore(RuntimeEnvironment.getApplication()).settings.value.layout
+        assertEquals(listOf("v_toggle_landing_system"), saved.buttons(DeckPage.OWN))
+        screen.onNodeWithText("Fertig").performClick()
+        advance()
+        screen.onNodeWithContentDescription("Fahrwerk").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a panel is added`() {
+        startDemo()
+        screen.onNodeWithText("Cockpit").performClick()
+        advance()
+        screen.onNodeWithText("Bearbeiten").performClick()
+        advance()
+        screen.onNodeWithText("+ Anzeige").performClick()
+        advance()
+        screen.onNodeWithText("Auftrag").performClick()
+        advance()
+        val saved = SettingsStore(RuntimeEnvironment.getApplication()).settings.value.panels
+        assertEquals(PanelLayout.DEFAULT.panels.map { it.id } + PanelId.CONTRACT, saved.panels.map { it.id })
+    }
+
+    private fun connect(game: MockGameServer) {
+        screen.onNodeWithText("Verbindung einrichten").performClick()
+        advance()
+        screen.onNodeWithText("Adresse des PCs").performTextInput("127.0.0.1")
+        screen.onNodeWithText("Port").performTextReplacement("${game.port}")
+        screen.onNodeWithText("Passphrase").performTextInput("pilot words")
+        screen.onNodeWithText("Speichern und verbinden").performScrollTo().performClick()
+        advance(1_500)
+        screen.onNodeWithText("Deck").performClick()
+        advance()
+    }
+
+    @Test
+    fun `a failed connection says why`(): Unit = MockGameServer(passphrase = "pilot words").use { game ->
+        val hints = listOf(
+            Status.UNAVAILABLE to "Dein PC antwortet nicht",
+            Status.UNAVAILABLE.withDescription("no passphrase configured") to "Das Spiel hat noch keine Passphrase",
+            Status.DEADLINE_EXCEEDED to "das Spiel hat nicht geantwortet",
+        )
+        game.listFailure = hints.first().first
+        connect(game)
+        screen.onNodeWithText("Cockpit").performClick()
+        advance()
+        for ((failure, hint) in hints) {
+            game.listFailure = failure
+            screen.onNodeWithText("Erneut versuchen").performClick()
+            advance(1_000)
+            screen.onNodeWithText(hint, substring = true).assertIsDisplayed()
+        }
+        game.listFailure = null
+        screen.onNodeWithText("Erneut versuchen").performClick()
+        advance(1_000)
+        screen.onNodeWithText("Tempo").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a refused press says why`(): Unit = MockGameServer(passphrase = "pilot words").use { game ->
+        connect(game)
+        fun pressShows(message: String) {
+            screen.onNodeWithContentDescription("Fahrwerk").performClick()
+            advance(800)
+            screen.onNodeWithText(message).assertIsDisplayed()
+        }
+        val answers = mapOf(
+            TriggerGameActionStatus.TRIGGER_GAME_ACTION_STATUS_UNKNOWN_ACTION to "Das Spiel kennt diese Aktion nicht.",
+            TriggerGameActionStatus.TRIGGER_GAME_ACTION_STATUS_MAP_INACTIVE to "In deiner jetzigen Situation nicht möglich.",
+            TriggerGameActionStatus.TRIGGER_GAME_ACTION_STATUS_RATE_LIMITED to "Zu schnell. Drück noch einmal.",
+            TriggerGameActionStatus.TRIGGER_GAME_ACTION_STATUS_FAILED to "Das Spiel konnte diese Aktion nicht ausführen.",
+            TriggerGameActionStatus.TRIGGER_GAME_ACTION_STATUS_HOLD_NOT_ALLOWED to "Diese Aktion lässt sich nicht halten.",
+            TriggerGameActionStatus.TRIGGER_GAME_ACTION_STATUS_FILTERED to
+                "Das Spiel blockiert diese Aktion, zum Beispiel weil ein Menü offen ist.",
+        )
+        for ((answer, message) in answers) {
+            game.triggerAnswer = answer
+            pressShows(message)
+        }
+        game.triggerFailure = Status.UNAVAILABLE
+        pressShows("Nicht gesendet: keine Verbindung zum Spiel.")
+        game.triggerFailure = Status.DEADLINE_EXCEEDED
+        pressShows("Das Spiel hat nicht geantwortet. Die Aktion kann trotzdem ausgeführt worden sein.")
     }
 
     /** Touches [from], waits for the long press and carries it to [to]. */

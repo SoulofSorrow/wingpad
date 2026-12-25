@@ -17,6 +17,7 @@ import sc.game.telemetry.v1.Api.TelemetryStreamRequest
 import sc.game.telemetry.v1.Api.TelemetryStreamResponse
 import sc.game.telemetry.v1.Api.TriggerGameActionRequest
 import sc.game.telemetry.v1.Api.TriggerGameActionResponse
+import sc.game.telemetry.v1.Api.TriggerGameActionStatus
 import sc.game.telemetry.v1.Api.TriggerableAction
 import sc.game.telemetry.v1.GameTelemetryServiceGrpc
 import java.net.InetAddress
@@ -52,6 +53,14 @@ class MockGameServer(
     /** When set, `ListTriggerableActions` fails with this status. */
     @Volatile
     var listFailure: Status? = null
+
+    /** When set, `TriggerGameAction` fails with this status. */
+    @Volatile
+    var triggerFailure: Status? = null
+
+    /** When set, `TriggerGameAction` answers with this instead of asking the game. */
+    @Volatile
+    var triggerAnswer: TriggerGameActionStatus? = null
 
     /** Number of calls refused because of the passphrase. */
     @Volatile
@@ -134,7 +143,8 @@ class MockGameServer(
             if (mute) return
             val hold = if (request.hasHoldMs()) request.holdMs else null
             presses.add(request.actionName to hold)
-            val status = game.trigger(request.actionName, hold, elapsedMs())
+            triggerFailure?.let { return observer.onError(it.asRuntimeException()) }
+            val status = triggerAnswer ?: game.trigger(request.actionName, hold, elapsedMs())
             observer.onNext(TriggerGameActionResponse.newBuilder().setStatus(status).build())
             observer.onCompleted()
         }
