@@ -1,0 +1,443 @@
+package app.wingpad
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import app.wingpad.core.ActionCatalog
+import app.wingpad.core.DeckLayout
+import app.wingpad.core.DeckPage
+import app.wingpad.core.Endpoint
+import app.wingpad.core.PanelId
+import app.wingpad.core.PanelLayout
+import app.wingpad.core.Parsed
+import app.wingpad.core.Passphrase
+import app.wingpad.core.SplitLayout
+import app.wingpad.mock.MockGameServer
+import app.wingpad.ui.actionIcon
+import app.wingpad.ui.deckColumns
+import java.io.File
+import java.util.Locale
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/** Drives the real activity in demo mode. Screenshots land in `app/build/screens`. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "de-w411dp-h891dp-xhdpi")
+class AppTest {
+    @get:Rule
+    val screen = createAndroidComposeRule<MainActivity>()
+
+    /** The demo and the pulsing lamps never go idle, so time is advanced by hand. */
+    private fun advance(ms: Long = 600) {
+        screen.mainClock.autoAdvance = false
+        val until = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < until) {
+            Thread.sleep(20)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.MILLISECONDS)
+            screen.mainClock.advanceTimeBy(20)
+        }
+    }
+
+    private fun startDemo() {
+        screen.mainClock.autoAdvance = false
+        screen.onNodeWithText("Demo ausprobieren").performClick()
+        advance()
+    }
+
+    private fun save(name: String) {
+        val folder = File("build/screens").apply { mkdirs() }
+        File(folder, "$name.png").outputStream().use {
+            screen.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    @Test
+    fun `first start offers setup and demo`() {
+        advance()
+        screen.onNodeWithText("Verbindung einrichten").assertIsDisplayed()
+        save("1-start")
+        screen.onNodeWithText("Verbindung einrichten").performClick()
+        advance()
+        screen.onNodeWithText("PC suchen").assertIsDisplayed()
+        screen.onNodeWithText("Speichern und verbinden").performScrollTo().performClick()
+        advance()
+        screen.onNodeWithText("Trag die Adresse deines PCs ein.").assertExists()
+        screen.onNodeWithText("Adresse des PCs").performTextInput("8.8.8.8")
+        screen.onNodeWithText("Speichern und verbinden").performClick()
+        advance()
+        assertNull(SettingsStore(RuntimeEnvironment.getApplication()).settings.value.endpoint)
+        save("2-settings")
+    }
+
+    @Test
+    fun `connects over the network and sends a press`() = MockGameServer(passphrase = "pilot words").use { game ->
+        screen.onNodeWithText("Verbindung einrichten").performClick()
+        advance()
+        screen.onNodeWithText("Adresse des PCs").performTextInput("127.0.0.1")
+        screen.onNodeWithText("Port").performTextReplacement("${game.port}")
+        screen.onNodeWithText("Passphrase").performTextInput("wrong")
+        screen.onNodeWithText("Speichern und verbinden").performClick()
+        advance(1_500)
+        screen.onNodeWithText("Falsche Passphrase").assertIsDisplayed()
+        screen.onNodeWithText("Passphrase").performTextInput("pilot words")
+        screen.onNodeWithText("Speichern und verbinden").performScrollTo().performClick()
+        advance(1_500)
+        screen.onNodeWithText("Verbunden").assertIsDisplayed()
+        screen.onNodeWithText("Deck").performClick()
+        advance()
+        screen.onNodeWithContentDescription("Fahrwerk").performClick()
+        advance(1_000)
+        assertEquals(listOf("v_toggle_landing_system" to null), game.presses.toList())
+        assertTrue(hasStateDescription("an").matches(screen.onNodeWithContentDescription("Fahrwerk").fetchSemanticsNode()))
+    }
+
+    @Test
+    fun `cockpit and pilot show live values`() {
+        startDemo()
+        screen.onNodeWithText("Demo Pathfinder").assertIsDisplayed()
+        screen.onNodeWithText("Tempo").assertIsDisplayed()
+        save("3-cockpit")
+        screen.onNodeWithText("Pilot").performClick()
+        advance()
+        screen.onNodeWithText("Demo Pilot").assertIsDisplayed()
+        screen.onNodeWithText("Demo cargo run").assertExists()
+        save("4-pilot")
+    }
+
+    @Test
+    fun `a press reaches the game and the lamp shows the answer`() {
+        startDemo()
+        screen.onNodeWithText("Deck").performClick()
+        advance()
+        save("5-deck")
+        val gear = screen.onNodeWithContentDescription("Fahrwerk")
+        assertTrue(hasStateDescription("aus").matches(gear.fetchSemanticsNode()))
+        gear.performClick()
+        advance()
+        assertTrue(hasStateDescription("an").matches(gear.fetchSemanticsNode()))
+        save("5-deck")
+        // Changing the operator mode turns the page without a further press.
+        screen.onNodeWithContentDescription("Bergbaumodus").performClick()
+        advance()
+        screen.onNodeWithContentDescription("Modul 1").assertIsDisplayed()
+        save("6-mining")
+    }
+
+    @Test
+    fun `eject needs the full hold`() {
+        startDemo()
+        screen.onNodeWithText("Deck").performClick()
+        advance()
+        screen.onNodeWithText("Kampf").performClick()
+        advance()
+        val eject = screen.onNodeWithContentDescription("Schleudersitz")
+        eject.performTouchInput { down(center) }
+        advance(700)
+        save("7-confirm")
+        eject.performTouchInput { up() }
+        advance()
+        screen.onNodeWithContentDescription("Schleudersitz").assertExists()
+        eject.performTouchInput { down(center) }
+        advance(2_000)
+        // On foot now, so the deck has turned to the matching page.
+        screen.onNodeWithContentDescription("mobiGlas").assertIsDisplayed()
+    }
+
+    @Test
+    fun `buttons can be edited`() {
+        startDemo()
+        screen.onNodeWithText("Deck").performClick()
+        advance()
+        screen.onNodeWithText("Bearbeiten").performClick()
+        advance()
+        save("8-edit")
+        screen.onNodeWithContentDescription("Fahrwerk: Entfernen").performClick()
+        advance()
+        screen.onNodeWithText("Fertig").performClick()
+        advance()
+        assertFalse(screen.onNode(hasContentDescription("Fahrwerk")).isPresent())
+        val saved = SettingsStore(RuntimeEnvironment.getApplication()).settings.value.layout
+        assertFalse("v_toggle_landing_system" in saved.buttons(DeckPage.FLIGHT))
+    }
+
+    /** Touches [from], waits for the long press and carries it to [to]. */
+    private fun drag(from: String, to: String) {
+        val start = screen.onNodeWithContentDescription(from)
+        val end = screen.onNodeWithContentDescription(to).fetchSemanticsNode().boundsInRoot.center
+        val way = end - start.fetchSemanticsNode().boundsInRoot.center
+        // Through the root, because the item itself moves along.
+        val origin = start.fetchSemanticsNode().boundsInRoot.center
+        screen.onRoot().performTouchInput { down(origin) }
+        advance(700)
+        for (step in 1..10) {
+            screen.onRoot().performTouchInput { moveTo(origin + way * (step / 10f)) }
+            advance(60)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "de-sw800dp-w1280dp-h800dp-land-hdpi")
+    fun `buttons and panels are dragged and an edit can be discarded`() {
+        startDemo()
+        val store = { SettingsStore(RuntimeEnvironment.getApplication()).settings.value }
+        screen.onNodeWithText("Deck").performClick()
+        advance()
+        screen.onNodeWithText("Bearbeiten").performClick()
+        advance()
+        drag("Fahrwerk", "VTOL")
+        save("tablet-landscape-deck-ziehen")
+        screen.onRoot().performTouchInput { up() }
+        advance()
+        assertEquals("v_toggle_landing_system", store().layout.buttons(DeckPage.FLIGHT)[3])
+        screen.onNodeWithContentDescription("Tasten größer").performClick()
+        advance()
+        save("tablet-landscape-deck-gross")
+        assertEquals(1, store().buttonSize)
+        screen.onNodeWithText("Fertig").performClick()
+        advance()
+
+        screen.onNodeWithText("Cockpit").performClick()
+        advance()
+        screen.onNodeWithText("Bearbeiten").performClick()
+        advance()
+        drag("Flug", "Warnlampen")
+        save("tablet-landscape-cockpit-ziehen")
+        screen.onRoot().performTouchInput { up() }
+        advance()
+        assertEquals(listOf(PanelId.LAMPS, PanelId.FLIGHT), store().panels.panels.take(2).map { it.id })
+        screen.onNodeWithContentDescription("Waffen: Entfernen").performClick()
+        advance()
+        assertFalse(store().panels.panels.any { it.id == PanelId.WEAPONS })
+        screen.onNodeWithText("Verwerfen").performClick()
+        advance()
+        assertEquals(PanelLayout.DEFAULT, store().panels)
+        assertEquals("v_toggle_landing_system", store().layout.buttons(DeckPage.FLIGHT)[3])
+    }
+
+    @Test
+    @Config(qualifiers = "de-sw800dp-w1280dp-h800dp-land-hdpi")
+    fun `split view changes its shares and sides`() {
+        startDemo()
+        screen.onNodeWithText("Bearbeiten").performClick()
+        advance()
+        val split = { SettingsStore(RuntimeEnvironment.getApplication()).settings.value.split }
+        screen.onNodeWithContentDescription("Aufteilung ändern").performTouchInput {
+            down(center)
+            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(-30f, 0f)) }
+            up()
+        }
+        advance()
+        assertTrue("${split()}", split().ratio < 0.45f)
+        screen.onNodeWithText("Seiten tauschen").performClick()
+        advance()
+        assertTrue(split().deckFirst)
+        screen.onNodeWithText("Fertig").performClick()
+        advance()
+        save("tablet-landscape-geteilt-getauscht")
+    }
+
+    @Test
+    @Config(qualifiers = "de-sw800dp-w1280dp-h800dp-land-hdpi")
+    fun `own picture replaces the banner`() {
+        advance()
+        screen.onNodeWithText("Inoffizieller Begleiter für Star Citizen").assertIsDisplayed()
+        val source = File(RuntimeEnvironment.getApplication().cacheDir, "own.png")
+        val picture = Bitmap.createBitmap(600, 100, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.RED) }
+        source.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val store = BannerStore(RuntimeEnvironment.getApplication())
+        assertTrue(store.choose(android.net.Uri.fromFile(source)))
+        assertFalse(store.choose(android.net.Uri.fromFile(File(source.path + ".missing"))))
+        androidx.lifecycle.ViewModelProvider(screen.activity)[AppViewModel::class.java].chooseBanner(android.net.Uri.fromFile(source))
+        advance(1_000)
+        screen.onNodeWithContentDescription("Dein Banner").assertIsDisplayed()
+        save("tablet-landscape-eigenes-banner")
+        // Opaque in spite of its alpha channel, so it fills the strip instead of being shown whole.
+        assertFalse(store.picture.value!!.hasAlpha())
+        picture.eraseColor(android.graphics.Color.TRANSPARENT)
+        source.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue(store.choose(android.net.Uri.fromFile(source)))
+        assertTrue(store.picture.value!!.hasAlpha())
+        val loaded = BannerStore(RuntimeEnvironment.getApplication()).apply { load() }
+        assertEquals(600, loaded.picture.value?.width)
+        loaded.clear()
+        assertNull(BannerStore(RuntimeEnvironment.getApplication()).apply { load() }.picture.value)
+        assertEquals(4, sampleSize(8000, 3000))
+        assertEquals(1, sampleSize(2048, 100))
+    }
+
+    @Test
+    fun `every known action has an icon`() {
+        assertEquals(emptyList<String>(), ActionCatalog.all.map { it.name }.filter { actionIcon(it) == null })
+    }
+
+    @Test
+    @Config(qualifiers = "de-w891dp-h411dp-land-xhdpi")
+    fun `landscape uses the side navigation`() {
+        startDemo()
+        screen.onNodeWithText("Demo Pathfinder").assertIsDisplayed()
+        save("9-landscape")
+        screen.onNodeWithText("Deck").performClick()
+        advance()
+        save("10-landscape-deck")
+    }
+
+    /** Galaxy Tab A9+: 1920 x 1200 pixels at 240 dpi, lying on the desk. */
+    @Test
+    @Config(qualifiers = "de-sw800dp-w1280dp-h800dp-land-hdpi")
+    fun `tablet in landscape`() = walkTablet("tablet-landscape")
+
+    @Test
+    @Config(qualifiers = "de-sw800dp-w800dp-h1280dp-port-hdpi")
+    fun `tablet upright`() = walkTablet("tablet-upright")
+
+    private fun walkTablet(name: String) {
+        startDemo()
+        screen.onNodeWithText("Demo Pathfinder").assertIsDisplayed()
+        // Instruments and buttons share the first screen of a tablet.
+        screen.onNodeWithText("Tempo").assertIsDisplayed()
+        // The power panel names the weapons a second time.
+        screen.onAllNodesWithText("Waffen")[0].assertIsDisplayed()
+        screen.onNodeWithContentDescription("Schleudersitz").assertIsDisplayed()
+        save("$name-geteilt")
+        for (tab in listOf("Geteilt", "Cockpit", "Deck")) {
+            screen.onNodeWithText(tab).performClick()
+            advance()
+            screen.onNodeWithText("Bearbeiten").performClick()
+            advance()
+            save("$name-${tab.lowercase()}-bearbeiten")
+            screen.onNodeWithText("Fertig").performClick()
+            advance()
+        }
+        for (tab in listOf("Cockpit", "Deck", "Pilot", "Technik", "Optionen")) {
+            screen.onNodeWithText(tab).performClick()
+            advance()
+            save("$name-${tab.lowercase()}")
+            if (tab == "Cockpit") screen.onNodeWithText("Energiesysteme").assertExists()
+            if (tab == "Deck") {
+                assertDeckFillsTablet()
+                for (page in listOf("Assistenz", "Kampf", "Schiff", "Bergbau", "Bergung", "Scan", "Zu Fuß", "Emotes", "Eigene")) {
+                    screen.onNodeWithText(page).performScrollTo().performClick()
+                    advance()
+                    save("$name-deck-${page.lowercase().replace(" ", "-").replace("ß", "ss")}")
+                }
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "de-sw800dp-w1280dp-h800dp-land-hdpi")
+    fun `missile warning is named on screen`() {
+        startDemo()
+        // The demo launches its missile after 20 seconds.
+        advance(20_500)
+        screen.onNodeWithText("Rakete").assertIsDisplayed()
+        save("tablet-landscape-alarm")
+    }
+
+    /** Every button is on screen without scrolling and clearly larger than on a phone. */
+    private fun assertDeckFillsTablet() {
+        for (action in DeckLayout.DEFAULT.buttons(DeckPage.FLIGHT)) {
+            val label = ActionCatalog.info(action).label(Locale.GERMAN)
+            val tile = screen.onNodeWithContentDescription(label).assertIsDisplayed().fetchSemanticsNode()
+            // In pixels, since the dp inside the deck are magnified. 270 pixels are 29 mm on this screen.
+            assertTrue("$label: ${tile.size}", tile.size.width >= 270)
+        }
+    }
+
+    private fun androidx.compose.ui.test.SemanticsNodeInteraction.isPresent(): Boolean =
+        runCatching { assertExists() }.isSuccess
+}
+
+class DeckColumnsTest {
+    @Test
+    fun `tiles are as large as the space allows`() {
+        assertEquals(6, deckColumns(936.dp, 470.dp, 16))
+        assertEquals(4, deckColumns(616.dp, 830.dp, 16))
+        // Few buttons do not grow without limit, too many scroll at the smallest size.
+        assertEquals(6, deckColumns(936.dp, 470.dp, 2))
+        assertEquals(8, deckColumns(936.dp, 470.dp, 100))
+        assertEquals(1, deckColumns(50.dp, 50.dp, 3))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+class SettingsStoreTest {
+    private val context: Context = RuntimeEnvironment.getApplication()
+    private val endpoint = Endpoint("192.168.1.20", 2942)
+    private val passphrase = (Passphrase.parse("pilot words") as Parsed.Ok).value
+
+    private object Reverse : SecretBox {
+        override fun seal(text: String): String = text.reversed()
+        override fun open(sealed: String): String = sealed.reversed()
+    }
+
+    private object Broken : SecretBox {
+        override fun seal(text: String): String? = null
+        override fun open(sealed: String): String? = null
+    }
+
+    @Test
+    fun `connection survives a restart`() {
+        assertTrue(SettingsStore(context, Reverse).connect(endpoint, passphrase, "pilot words"))
+        val loaded = SettingsStore(context, Reverse)
+        assertEquals(endpoint, loaded.settings.value.endpoint)
+        assertEquals(passphrase, loaded.settings.value.passphrase)
+        assertFalse(context.getSharedPreferences("settings", 0).all.values.contains("pilot words"))
+
+        assertTrue(loaded.connect(Endpoint("10.0.0.2", 3000), null, null))
+        assertEquals(passphrase, SettingsStore(context, Reverse).settings.value.passphrase)
+        loaded.forget()
+        assertNull(SettingsStore(context, Reverse).settings.value.endpoint)
+    }
+
+    @Test
+    fun `a failing keystore is reported and never falls back to plain text`() {
+        val store = SettingsStore(context, Broken)
+        assertFalse(store.connect(endpoint, passphrase, "pilot words"))
+        assertEquals(passphrase, store.settings.value.passphrase)
+        assertNull(SettingsStore(context, Broken).settings.value.passphrase)
+    }
+
+    @Test
+    fun `layout and switches are saved`() {
+        val layout = DeckLayout.DEFAULT.remove(DeckPage.SCAN, "v_invoke_ping")
+        val panels = PanelLayout.DEFAULT.add(PanelId.VITALS).toggleWide(PanelId.SHIP).resize(-1)
+        val split = SplitLayout(0.4f, deckFirst = true)
+        SettingsStore(context, Reverse).update { it.copy(panels = panels, split = split, buttonSize = -2, banner = false) }
+        SettingsStore(context, Reverse).update { it.copy(layout = layout, vibrate = false, alertSound = false, alertFrame = false, fullScreen = true, holdMs = 3_500) }
+        val loaded = SettingsStore(context, Reverse).settings.value
+        assertEquals(layout, loaded.layout)
+        assertEquals(panels, loaded.panels)
+        assertEquals(split, loaded.split)
+        assertEquals(-2, loaded.buttonSize)
+        assertFalse(loaded.banner)
+        assertFalse(loaded.vibrate)
+        assertFalse(loaded.alertSound)
+        assertFalse(loaded.alertFrame)
+        assertTrue(loaded.fullScreen)
+        assertEquals(3_500, loaded.holdMs)
+    }
+}

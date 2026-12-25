@@ -1,0 +1,20 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-xml
+      - id: check-yaml
+      - id: detect-private-key
+      - id: end-of-file-fixer
+        exclude: ^third_party/
+      - id: trailing-whitespace
+        exclude: (^third_party/|\.tsv$|\.md$)
+  - repo: local
+    hooks:
+      - id: unit-tests
+        name: unit tests
+        entry: ./gradlew -q :core:test
+        language: system
+        pass_filenames: false
+        files: ^core/

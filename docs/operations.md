@@ -1,0 +1,49 @@
+# Operations
+
+## Build and test
+
+| Command | Result |
+| --- | --- |
+| `make test` | Tests of `core` and `app`; screenshots in `app/build/screens` |
+| `make lint` | Android lint |
+| `make build` | `app/build/outputs/apk/release/app-release.apk` |
+| `make install` | Builds and installs on the phone connected with `adb` |
+| `make mock PORT=2942 PASSPHRASE=demo` | Fake game on all network interfaces |
+
+## Signing
+
+Without variables, the debug key of the computer signs the release build. For your own key:
+
+```bash
+keytool -genkeypair -keystore ~/wingpad.jks -alias wingpad -keyalg RSA -keysize 4096 -validity 10000
+export WINGPAD_KEYSTORE=~/wingpad.jks
+export WINGPAD_KEY_ALIAS=wingpad
+export WINGPAD_KEYSTORE_PASSWORD=<from your password manager>
+export WINGPAD_KEY_PASSWORD=<from your password manager>
+make build
+```
+
+An APK signed with another key does not install over the old one. Uninstall the old app first; this deletes its settings.
+
+## Release
+
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`.
+2. Add a `## [x.y.z]` section to `CHANGELOG.md` and commit.
+3. Run `make tag` with the signing variables set. It needs a Gitea remote named `origin` and the client `tea`, signed in with `tea login add`. If a step fails, the target removes the tag and the release again.
+
+## First push to Gitea
+
+1. Create an empty repository in Gitea, without README, license or `.gitignore`.
+2. `git remote add origin https://<gitea-host>/<owner>/wingpad.git`
+3. `git push -u origin main`
+
+The signing key is not in the repository and must not be added; `.gitignore` excludes `*.keystore` and `*.jks`.
+
+## Troubleshoot
+
+| Message in the app | Check |
+| --- | --- |
+| PC does not answer | Game running, **Local Services Access** is **External**, Windows firewall allows TCP 2942 in private networks, guest Wi-Fi off |
+| Wrong passphrase | Copy it again; **Regenerate** in the game makes the old one invalid |
+| Game accepts no actions | **Game Telemetry Actions** is **Yes** |
+| Not possible in your current situation | The action belongs to a seat or mode you are not in |
