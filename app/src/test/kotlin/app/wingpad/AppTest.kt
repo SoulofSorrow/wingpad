@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import app.wingpad.core.ActionCatalog
 import app.wingpad.core.DeckLayout
@@ -27,7 +28,9 @@ import app.wingpad.core.PanelLayout
 import app.wingpad.core.Parsed
 import app.wingpad.core.Passphrase
 import app.wingpad.core.SplitLayout
+import app.wingpad.core.WINGVIEW_PORT
 import app.wingpad.mock.MockGameServer
+import app.wingpad.mock.MockWingView
 import app.wingpad.ui.actionIcon
 import app.wingpad.ui.deckColumns
 import io.grpc.Status
@@ -288,6 +291,41 @@ class AppTest {
         pressShows("Das Spiel hat nicht geantwortet. Die Aktion kann trotzdem ausgeführt worden sein.")
     }
 
+    @Test
+    @Config(qualifiers = "de-sw800dp-w1280dp-h800dp-land-hdpi")
+    fun `panels on the PC are left out here`(): Unit = MockGameServer(passphrase = "pilot words").use { game ->
+        MockWingView("pilot words", WINGVIEW_PORT).use { pc ->
+            pc.panels = "LAMPS,SHIP"
+            connect(game)
+            screen.onNodeWithText("Cockpit").performClick()
+            advance()
+            screen.onNodeWithText("Tempo").assertIsDisplayed()
+            assertFalse(screen.onNodeWithText("Hülle").isPresent())
+            save("tablet-landscape-wingview-cockpit")
+            screen.onNodeWithText("Bearbeiten").performClick()
+            advance()
+            assertEquals(2, screen.onAllNodesWithText("Auf dem PC").fetchSemanticsNodes().size)
+            save("tablet-landscape-wingview-bearbeiten")
+            screen.onNodeWithText("Fertig").performClick()
+            advance()
+            assertEquals(PanelLayout.DEFAULT, SettingsStore(RuntimeEnvironment.getApplication()).settings.value.panels)
+            pc.say("PANELS " + PanelLayout.DEFAULT.panels.joinToString(",") { it.id.name })
+            advance()
+            screen.onNodeWithText("Dein PC zeigt gerade alle deine Anzeigen.").assertIsDisplayed()
+            screen.onNodeWithText("Optionen").performClick()
+            advance()
+            screen.onRoot().performTouchInput { swipeUp(startY = 1_000f, endY = 400f, durationMillis = 1_500) }
+            advance()
+            save("tablet-landscape-wingview-optionen")
+            screen.onNodeWithText("Mit WingView verbunden. Was der PC zeigt, fehlt hier.").assertIsDisplayed()
+            screen.onNodeWithText("Anzeigen mit WingView aufteilen").performClick()
+            advance()
+            screen.onNodeWithText("Cockpit").performClick()
+            advance()
+            screen.onNodeWithText("Hülle").assertIsDisplayed()
+        }
+    }
+
     /** Touches [from], waits for the long press and carries it to [to]. */
     private fun drag(from: String, to: String) {
         val start = screen.onNodeWithContentDescription(from)
@@ -532,7 +570,7 @@ class SettingsStoreTest {
         val panels = PanelLayout.DEFAULT.add(PanelId.VITALS).toggleWide(PanelId.SHIP).resize(-1)
         val split = SplitLayout(0.4f, deckFirst = true)
         SettingsStore(context, Reverse).update { it.copy(panels = panels, split = split, buttonSize = -2, banner = false) }
-        SettingsStore(context, Reverse).update { it.copy(layout = layout, vibrate = false, alertSound = false, alertFrame = false, fullScreen = true, holdMs = 3_500) }
+        SettingsStore(context, Reverse).update { it.copy(layout = layout, vibrate = false, alertSound = false, alertFrame = false, fullScreen = true, shareLayout = false, holdMs = 3_500) }
         val loaded = SettingsStore(context, Reverse).settings.value
         assertEquals(layout, loaded.layout)
         assertEquals(panels, loaded.panels)
@@ -543,6 +581,7 @@ class SettingsStoreTest {
         assertFalse(loaded.alertSound)
         assertFalse(loaded.alertFrame)
         assertTrue(loaded.fullScreen)
+        assertFalse(loaded.shareLayout)
         assertEquals(3_500, loaded.holdMs)
     }
 }

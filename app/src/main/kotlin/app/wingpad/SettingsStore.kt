@@ -36,6 +36,8 @@ data class Settings(
     val alertSound: Boolean = true,
     val alertFrame: Boolean = true,
     val banner: Boolean = true,
+    /** Leave out the panels that WingView shows on the PC. */
+    val shareLayout: Boolean = true,
     val holdMs: Int = 2_000,
     val layout: DeckLayout = DeckLayout.DEFAULT,
     /** Steps by which the buttons are larger than what fits the screen best. */
@@ -66,6 +68,7 @@ class SettingsStore(context: Context, private val secrets: SecretBox = KeystoreS
             putBoolean("alertSound", now.alertSound)
             putBoolean("alertFrame", now.alertFrame)
             putBoolean("banner", now.banner)
+            putBoolean("shareLayout", now.shareLayout)
             putInt("holdMs", now.holdMs)
             putString("layout", now.layout.encode())
             putInt("buttonSize", now.buttonSize)
@@ -109,6 +112,7 @@ class SettingsStore(context: Context, private val secrets: SecretBox = KeystoreS
             alertSound = preferences.getBoolean("alertSound", defaults.alertSound),
             alertFrame = preferences.getBoolean("alertFrame", defaults.alertFrame),
             banner = preferences.getBoolean("banner", defaults.banner),
+            shareLayout = preferences.getBoolean("shareLayout", defaults.shareLayout),
             holdMs = preferences.getInt("holdMs", defaults.holdMs).coerceIn(HOLD_RANGE_MS),
             layout = DeckLayout.decode(preferences.getString("layout", null)),
             buttonSize = preferences.getInt("buttonSize", defaults.buttonSize),

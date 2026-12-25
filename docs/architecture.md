@@ -29,6 +29,12 @@
 | No message for 10 s | Probe with `ListTriggerableActions`; no answer ends the session |
 | `ListTriggerableActions` refused | Telemetry continues, the deck reports that actions are off |
 
+## Shared layout with WingView
+
+- `WingViewLink` connects to port 2943 of the game's host and offers `onPc`, the panels the PC shows, or null without WingView. Protocol: [shared-layout.md](shared-layout.md).
+- `AppViewModel.wingView` is null in the demo, without a passphrase and with `Settings.shareLayout` off. It runs only while the app is on screen.
+- `CockpitScreen` leaves these panels out and marks them while editing. `Settings.panels` never changes because of it.
+
 ## Alerts
 
 | Alert | Cause | Sound |

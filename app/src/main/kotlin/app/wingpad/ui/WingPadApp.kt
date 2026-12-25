@@ -90,6 +90,7 @@ fun WingPadApp(model: AppViewModel, onAllowNetwork: () -> Unit) {
     val telemetry by model.telemetry.collectAsStateWithLifecycle()
     val networkAllowed by model.localNetworkAllowed.collectAsStateWithLifecycle()
     val alerts by model.alerts.collectAsStateWithLifecycle()
+    val onPc by model.panelsOnPc.collectAsStateWithLifecycle()
     val picture by model.bannerPicture.collectAsStateWithLifecycle()
     var chosen by rememberSaveable { mutableStateOf<Tab?>(null) }
     // Set while the player arranges the layout: what "discard" returns to.
@@ -129,7 +130,9 @@ fun WingPadApp(model: AppViewModel, onAllowNetwork: () -> Unit) {
                 }
 
                 val cockpit = @Composable { values: Telemetry, minColumn: Dp ->
-                    CockpitScreen(values, settings.panels, arranging, minColumn) { change -> model.change { it.copy(panels = change(it.panels)) } }
+                    CockpitScreen(values, settings.panels, arranging, minColumn, onPc.orEmpty()) { change ->
+                        model.change { it.copy(panels = change(it.panels)) }
+                    }
                 }
                 val deck = @Composable { fill: Boolean -> DeckScreen(model, settings, telemetry, state, fill, arranging) }
                 Row(Modifier.fillMaxSize()) {

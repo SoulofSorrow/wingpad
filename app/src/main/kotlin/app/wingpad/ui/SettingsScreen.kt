@@ -63,10 +63,14 @@ fun SettingsScreen(model: AppViewModel, settings: Settings, networkAllowed: Bool
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     val width = Modifier.widthIn(max = 640.dp)
+    val onPc by model.panelsOnPc.collectAsStateWithLifecycle()
     ConnectionPanel(model, settings, networkAllowed, onAllowNetwork, width)
     Panel(width, stringResource(R.string.game_setup)) { Text(stringResource(R.string.game_setup_steps)) }
     Panel(width, stringResource(R.string.operation)) {
         SwitchRow(R.string.auto_page, settings.autoPage, R.string.auto_page_hint) { on -> model.change { it.copy(autoPage = on) } }
+        SwitchRow(
+            R.string.share_layout, settings.shareLayout, if (onPc == null) R.string.share_layout_hint else R.string.share_layout_connected,
+        ) { on -> model.change { it.copy(shareLayout = on) } }
         SwitchRow(R.string.keep_screen_on, settings.keepScreenOn) { on -> model.change { it.copy(keepScreenOn = on) } }
         SwitchRow(R.string.full_screen, settings.fullScreen, R.string.full_screen_hint) { on -> model.change { it.copy(fullScreen = on) } }
         SwitchRow(R.string.vibrate, settings.vibrate) { on -> model.change { it.copy(vibrate = on) } }

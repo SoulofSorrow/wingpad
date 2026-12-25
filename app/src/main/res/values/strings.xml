@@ -240,4 +240,9 @@
     <string name="intoxication_overdose">Overdose</string>
     <string name="full_screen">Full screen</string>
     <string name="full_screen_hint">Hides the bars of Android. Swipe from the edge to show them for a moment.</string>
+    <string name="share_layout">Share panels with WingView</string>
+    <string name="share_layout_hint">Leaves out what WingView shows on your PC. Without WingView, everything stays here.</string>
+    <string name="share_layout_connected">Connected to WingView. What the PC shows is left out here.</string>
+    <string name="on_pc">On the PC</string>
+    <string name="all_on_pc">Your PC shows all of your panels right now.</string>
 </resources>

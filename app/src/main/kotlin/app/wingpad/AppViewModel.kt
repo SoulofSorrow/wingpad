@@ -17,11 +17,13 @@ import app.wingpad.core.GameLink
 import app.wingpad.core.InputError
 import app.wingpad.core.LinkState
 import app.wingpad.core.PageFollower
+import app.wingpad.core.PanelId
 import app.wingpad.core.Parsed
 import app.wingpad.core.Passphrase
 import app.wingpad.core.Telemetry
 import app.wingpad.core.TelemetryClient
 import app.wingpad.core.TriggerResult
+import app.wingpad.core.WingViewLink
 import app.wingpad.core.findGames
 import app.wingpad.core.homeNetworkHosts
 import app.wingpad.core.parseEndpoint
@@ -95,6 +97,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** Null in the demo, without a passphrase and when the player does not want to share. */
+    private val wingView: StateFlow<WingViewLink?> = settings
+        .map { now -> (now.endpoint?.host to now.passphrase).takeIf { now.shareLayout && !now.demo } }
+        .distinctUntilChanged()
+        .map { target ->
+            val (host, passphrase) = target ?: return@map null
+            if (host == null || passphrase == null) null else WingViewLink(host, passphrase)
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The panels WingView shows on the PC, or null without WingView. */
+    val panelsOnPc: StateFlow<Set<PanelId>?> = wingView
+        .flatMapLatest { it?.onPc ?: flowOf(null) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     val linkState: StateFlow<LinkState> = link
         .flatMapLatest { it?.state ?: flowOf(LinkState.Offline()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, LinkState.Offline())
@@ -124,6 +141,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }.distinctUntilChanged().collectLatest { active ->
                 if (active != null) launch(Dispatchers.Default) { active.run() }.join()
             }
+        }
+        viewModelScope.launch {
+            combine(wingView, foreground, networkAllowed) { link, visible, allowed -> link.takeIf { visible && allowed } }
+                .distinctUntilChanged()
+                .collectLatest { active -> if (active != null) launch(Dispatchers.Default) { active.run() }.join() }
         }
         viewModelScope.launch {
             combine(telemetry.map(::suggestedPage).distinctUntilChanged(), settings.map { it.autoPage }.distinctUntilChanged(), editing) { page, auto, busy ->

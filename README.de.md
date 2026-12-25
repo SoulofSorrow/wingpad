@@ -11,6 +11,7 @@ Dieses Projekt ist inoffiziell und unabhängig. Es wird von Roberts Space Indust
 - **Pilot:** Ort, verfolgter Auftrag, Credits, CrimeStat und Vitalwerte.
 - **Geteilt:** auf Tablets Cockpit und Deck auf einem Bildschirm.
 - **Technik:** Bildrate, Ping, Paketverlust, Serverlast und Shard, dazu eine Einschätzung, was das Spiel bremst.
+- **Gemeinsam mit WingView:** Das Cockpit lässt die Anzeigen weg, die WingView auf dem PC zeigt. Ohne WingView sind sie wieder da.
 - **Alarme:** Ton und pulsierender Rand bei Raketen, Treffern, Kampfunfähigkeit, schwachen Schilden, wenig Treibstoff und kurz vor Ende eines Quantum-Sprungs.
 - **Dein Layout:** Mit **Bearbeiten** verschiebst du Tasten und Anzeigen, änderst ihre Größe, fügst sie hinzu oder entfernst sie und teilst die geteilte Ansicht neu auf.
 - **Banner:** für diese App gezeichnet oder dein eigenes Bild (**Optionen**). Das Bild bleibt auf dem Gerät.

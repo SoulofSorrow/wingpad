@@ -11,6 +11,7 @@ This project is unofficial and independent. It is neither endorsed nor supported
 - **Pilot:** location, tracked contract, credits, CrimeStat and vital signs.
 - **Split:** on tablets, cockpit and deck on one screen.
 - **Tech:** frame rate, ping, packet loss, server load and shard, with a verdict on what slows the game down.
+- **Together with WingView:** the cockpit leaves out the panels that WingView shows on the PC, and shows them again without WingView.
 - **Alerts:** sound and a pulsing frame for missiles, hits, going down, low shields, low fuel and the end of a quantum jump.
 - **Your layout:** press **Edit** to move buttons and instruments, change their size, add or remove them, and share out the split view.
 - **Banner:** drawn for this app, or your own picture (**Settings**). The picture stays on the device.

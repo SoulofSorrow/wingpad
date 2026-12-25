@@ -2,6 +2,12 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org).
 
+## [0.8.0] - 2026-12-25
+
+### Added
+
+- Works together with WingView, the display for the PC: the cockpit leaves out the panels that the PC shows. Details: [docs/changes/2026-12-25-shared-layout.md](docs/changes/2026-12-25-shared-layout.md)
+
 ## [0.7.1] - 2026-12-25
 
 ### Fixed

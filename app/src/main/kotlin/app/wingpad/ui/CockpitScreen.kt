@@ -86,6 +86,7 @@ fun CockpitScreen(
     layout: PanelLayout,
     editing: Boolean,
     minColumn: Dp = 300.dp,
+    onPc: Set<PanelId> = emptySet(),
     onChange: ((PanelLayout) -> PanelLayout) -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -102,16 +103,22 @@ fun CockpitScreen(
             TextButton({ picking = true }, enabled = layout.missing.isNotEmpty()) { Caps("+ " + stringResource(R.string.add_panel)) }
         }
     }
-    val shown = layout.panels.filter { editing || it.id.hasData(telemetry) }
+    val shown = layout.panels.filter { editing || (it.id !in onPc && it.id.hasData(telemetry)) }
     if (shown.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
             Text(
-                stringResource(if (layout.panels.isEmpty()) R.string.no_panels else R.string.not_in_ship),
+                stringResource(
+                    when {
+                        layout.panels.isEmpty() -> R.string.no_panels
+                        layout.panels.any { it.id in onPc && it.id.hasData(telemetry) } -> R.string.all_on_pc
+                        else -> R.string.not_in_ship
+                    },
+                ),
                 textAlign = TextAlign.Center, color = Palette.dim,
             )
         }
     } else {
-        PanelGrid(telemetry, shown, layout.scale, editing, minColumn, onChange)
+        PanelGrid(telemetry, shown, layout.scale, editing, minColumn, onPc, onChange)
     }
     if (picking) PanelPicker(layout.missing, onPick = { id -> onChange { it.add(id) } }, onClose = { picking = false })
 }
@@ -123,6 +130,7 @@ private fun PanelGrid(
     scale: Float,
     editing: Boolean,
     minColumn: Dp,
+    onPc: Set<PanelId>,
     onChange: ((PanelLayout) -> PanelLayout) -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val format = rememberFormat()
@@ -151,7 +159,7 @@ private fun PanelGrid(
                 span = { if (it.wide) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane },
             ) { panel ->
                 Box(if (reorder.dragged == panel.id.name) Modifier.lifted(reorder) else Modifier.animateItem()) {
-                    if (editing) EditPanel(panel, telemetry, format, onChange) else PanelContent(panel.id, telemetry, format)
+                    if (editing) EditPanel(panel, telemetry, format, panel.id in onPc, onChange) else PanelContent(panel.id, telemetry, format)
                 }
             }
         }
@@ -188,7 +196,7 @@ private fun PanelContent(id: PanelId, telemetry: Telemetry, format: Format) {
 
 /** The panel behind a veil that carries its name and its keys. */
 @Composable
-private fun EditPanel(panel: PlacedPanel, telemetry: Telemetry, format: Format, onChange: ((PanelLayout) -> PanelLayout) -> Unit) {
+private fun EditPanel(panel: PlacedPanel, telemetry: Telemetry, format: Format, onPc: Boolean, onChange: ((PanelLayout) -> PanelLayout) -> Unit) {
     val name = stringResource(panel.id.label())
     val before = stringResource(R.string.move_left)
     val after = stringResource(R.string.move_right)
@@ -209,6 +217,7 @@ private fun EditPanel(panel: PlacedPanel, telemetry: Telemetry, format: Format, 
             Panel { Text(stringResource(R.string.panel_no_data), color = Palette.dim, modifier = Modifier.padding(vertical = 12.dp)) }
         }
         Box(Modifier.matchParentSize().background(Palette.background.copy(alpha = 0.5f), PanelShape).border(1.dp, Palette.data, PanelShape))
+        if (onPc) Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).background(Palette.background)) { Tag(stringResource(R.string.on_pc), Palette.data) }
         Row(
             Modifier.fillMaxWidth().background(Palette.litLow, PanelTop).padding(start = 14.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
