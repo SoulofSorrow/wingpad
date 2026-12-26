@@ -64,6 +64,41 @@ class CoreTest {
     }
 
     @Test
+    fun `the own page of older versions is taken over`() {
+        val old = DeckLayout.decode("FLIGHT:v_lights\nOWN:v_eject,mobiglas")
+        val key = OwnKey("own")
+        assertEquals(listOf("v_eject", "mobiglas"), old.buttons(key))
+        assertEquals(listOf("v_lights"), old.buttons(DeckPage.FLIGHT))
+        assertEquals(old, DeckLayout.decode(old.encode(), encodeOwnPages(old.own)))
+        assertEquals(listOf(key), DeckLayout.decode(null).keys - DeckPage.entries.toSet())
+        // Once the player has deleted it, it does not come back.
+        assertEquals(emptyList<OwnPage>(), DeckLayout.decode("OWN:v_eject", encodeOwnPages(old.delete(key).own)).own)
+    }
+
+    @Test
+    fun `own pages are edited one by one`() {
+        val deck = DeckLayout(emptyMap(), listOf(OwnPage("a", "A"), OwnPage("b", "B")))
+        val edited = deck.add(OwnKey("b"), "x").add(OwnKey("b"), "y").move(OwnKey("b"), "x", 1).rename(OwnKey("a"), "C")
+        assertEquals(listOf(OwnPage("a", "C"), OwnPage("b", "B", listOf("y", "x"))), edited.own)
+        assertEquals(edited, edited.add(OwnKey("gone"), "x"))
+        assertEquals("C", edited.delete(OwnKey("b")).own.single().name)
+    }
+
+    @Test
+    fun `own pages keep to the rules of the protocol`() {
+        val pages = listOf(OwnPage("own", ""), OwnPage("a1", "M\u00fcll \ud83d\ude80", listOf("v_lights", "mobiglas")))
+        assertEquals(pages, decodeOwnPages(encodeOwnPages(pages)))
+        assertEquals("-", encodeOwnPages(emptyList()))
+        assertEquals(emptyList<OwnPage>(), decodeOwnPages("-"))
+        val long = "61".repeat(25)
+        for (text in listOf("", "a", "a:", "A::", "::", "a::;", "a::;a::", "a:6:", "a:C3BC:", "a:ff:", "a:2061:", "a:0a:", "a:$long:", "a::x,x", "a::x,", "a::x y", "a::${"x".repeat(65)}")) {
+            assertNull(text, decodeOwnPages(text))
+        }
+        assertEquals("a b", cleanPageName("  a\n b "))
+        assertEquals("\ud83d\ude80".repeat(24), cleanPageName("\ud83d\ude80".repeat(30)))
+    }
+
+    @Test
     fun `page follows the situation but respects the player`() {
         var follower = PageFollower().suggest(DeckPage.FLIGHT)
         follower = follower.opened(DeckPage.EMOTES).suggest(DeckPage.FLIGHT).suggest(null)

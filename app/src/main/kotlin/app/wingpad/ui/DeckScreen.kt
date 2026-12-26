@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -75,7 +79,10 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,7 +100,10 @@ import app.wingpad.core.ActionInfo
 import app.wingpad.core.DeckLayout
 import app.wingpad.core.DeckPage
 import app.wingpad.core.LinkState
+import app.wingpad.core.OwnKey
+import app.wingpad.core.PageKey
 import app.wingpad.core.Telemetry
+import app.wingpad.core.cleanPageName
 import kotlin.math.ceil
 import kotlin.math.min
 import kotlinx.coroutines.launch
@@ -106,15 +116,19 @@ fun DeckScreen(
     state: LinkState,
     fillScreen: Boolean,
     editing: Boolean,
+    onEdit: () -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val page by model.page.collectAsStateWithLifecycle()
     val offered by model.actions.collectAsStateWithLifecycle()
     var picking by rememberSaveable { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val holdable = remember(offered) { offered.orEmpty().filter { it.holdable }.map { it.name }.toSet() }
     val known = remember(offered) { offered?.map { it.name }?.toSet() }
     val live = state is LinkState.Online
     val buttons = settings.layout.buttons(page)
+    val own = page as? OwnKey
 
     // The tools above the buttons are left out, so that the size does not change when they appear.
     val width = maxWidth - 24.dp
@@ -126,7 +140,7 @@ fun DeckScreen(
     fun edit(change: (DeckLayout) -> DeckLayout) = model.change { it.copy(layout = change(it.layout)) }
 
     Column(Modifier.fillMaxSize()) {
-        PageRow(page, model::openPage)
+        PageRow(settings.layout, page, model::openPage) { adding = true }
         if (known != null && known.isEmpty()) {
             Text(stringResource(R.string.actions_off), Modifier.padding(16.dp, 4.dp), color = Palette.caution)
         }
@@ -138,10 +152,14 @@ fun DeckScreen(
                 canGrow = columns > fewest,
                 // Counted from what is on screen, so that every press shows an effect.
                 onResize = { steps -> model.change { it.copy(buttonSize = fitting - columns + steps) } },
-                reset = R.string.reset_page,
-                onReset = { model.change { it.copy(layout = it.layout.reset(page), buttonSize = 0) } },
+                reset = if (own == null) R.string.reset_page else R.string.delete_page,
+                onReset = {
+                    if (own != null) edit { it.delete(own) }
+                    else model.change { it.copy(layout = it.layout.reset(page), buttonSize = 0) }
+                },
             ) {
                 TextButton({ picking = true }) { Caps("+ " + stringResource(R.string.add_button)) }
+                if (own != null) TextButton({ renaming = true }) { Caps(stringResource(R.string.rename_page)) }
             }
         }
         val grid = rememberLazyGridState()
@@ -197,6 +215,16 @@ fun DeckScreen(
             onClose = { picking = false },
         )
     }
+    if (adding) {
+        NameDialog(R.string.new_page, "", onClose = { adding = false }) { name ->
+            // Editing starts first, so that "discard" removes the new page again.
+            onEdit()
+            model.addPage(name)
+        }
+    }
+    if (renaming && own != null) {
+        NameDialog(R.string.rename_page, own.label(settings.layout), onClose = { renaming = false }) { name -> edit { it.rename(own, name) } }
+    }
 }
 
 @Composable
@@ -232,23 +260,63 @@ internal fun deckColumns(width: Dp, height: Dp, count: Int): Int {
 }
 
 @Composable
-private fun PageRow(selected: DeckPage, onSelect: (DeckPage) -> Unit) {
+private fun PageRow(layout: DeckLayout, selected: PageKey, onSelect: (PageKey) -> Unit, onAdd: () -> Unit) {
     val list = rememberLazyListState()
-    LaunchedEffect(selected) { list.animateScrollToItem((selected.ordinal - 1).coerceAtLeast(0)) }
-    LazyRow(state = list, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(DeckPage.entries) { page ->
-            FilterChip(
-                page == selected, { onSelect(page) },
-                { Caps(stringResource(page.label()), style = MaterialTheme.typography.labelLarge) },
-                shape = SmallShape,
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = Palette.panel, labelColor = Palette.dim,
-                    selectedContainerColor = Palette.data, selectedLabelColor = Palette.onData,
-                ),
-                border = FilterChipDefaults.filterChipBorder(true, page == selected, borderColor = Palette.line),
-            )
+    val pages = layout.keys
+    LaunchedEffect(selected) { list.animateScrollToItem((pages.indexOf(selected) - 1).coerceAtLeast(0)) }
+    // The key for a new page stays in sight, however many pages there are.
+    Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(Modifier.weight(1f, fill = false), list, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(pages) { page -> PageChip(page.label(layout), page == selected) { onSelect(page) } }
         }
+        val description = stringResource(R.string.new_page)
+        PageChip("+", false, Modifier.semantics { contentDescription = description }, MaterialTheme.typography.titleLarge, onAdd)
     }
+}
+
+@Composable
+private fun PageChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.labelLarge,
+    onClick: () -> Unit,
+) = FilterChip(
+    selected, onClick,
+    { Caps(label, style = style) },
+    modifier,
+    shape = SmallShape,
+    colors = FilterChipDefaults.filterChipColors(
+        containerColor = Palette.panel, labelColor = Palette.dim,
+        selectedContainerColor = Palette.data, selectedLabelColor = Palette.onData,
+    ),
+    border = FilterChipDefaults.filterChipBorder(true, selected, borderColor = Palette.line),
+)
+
+/** Asks for the name of an own page. */
+@Composable
+private fun NameDialog(@StringRes title: Int, old: String, onClose: () -> Unit, onName: (String) -> Unit) {
+    var typed by rememberSaveable { mutableStateOf(old) }
+    val name = cleanPageName(typed)
+    fun save() {
+        if (name.isEmpty()) return
+        onName(name)
+        onClose()
+    }
+    AlertDialog(
+        onClose,
+        confirmButton = { TextButton(::save, enabled = name.isNotEmpty()) { Caps(stringResource(R.string.save_name)) } },
+        dismissButton = { TextButton(onClose) { Caps(stringResource(R.string.cancel)) } },
+        title = { Text(stringResource(title), style = MaterialTheme.typography.titleLarge) },
+        text = {
+            OutlinedTextField(
+                typed, { typed = it }, label = { Text(stringResource(R.string.page_name)) }, singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { save() }),
+            )
+        },
+        containerColor = Palette.panel,
+    )
 }
 
 @Composable
@@ -456,7 +524,12 @@ private fun DeckPage.label(): Int = when (this) {
     DeckPage.SCAN -> R.string.page_scan
     DeckPage.ON_FOOT -> R.string.page_on_foot
     DeckPage.EMOTES -> R.string.page_emotes
-    DeckPage.OWN -> R.string.page_own
+}
+
+@Composable
+private fun PageKey.label(layout: DeckLayout): String = when (this) {
+    is DeckPage -> stringResource(label())
+    is OwnKey -> layout.own.find { it.id == id }?.name.orEmpty().ifEmpty { stringResource(R.string.page_own) }
 }
 
 @StringRes

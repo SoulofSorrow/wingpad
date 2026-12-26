@@ -16,10 +16,14 @@ import app.wingpad.core.GameAction
 import app.wingpad.core.GameLink
 import app.wingpad.core.InputError
 import app.wingpad.core.LinkState
+import app.wingpad.core.OwnKey
+import app.wingpad.core.OwnPage
 import app.wingpad.core.PageFollower
+import app.wingpad.core.PageKey
 import app.wingpad.core.PanelId
 import app.wingpad.core.Parsed
 import app.wingpad.core.Passphrase
+import app.wingpad.core.SharedPages
 import app.wingpad.core.Telemetry
 import app.wingpad.core.TelemetryClient
 import app.wingpad.core.TriggerResult
@@ -47,6 +51,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
 
 /** The search for the computer in the home network. */
 sealed interface GameSearch {
@@ -97,13 +103,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** On the main thread like every other change, so that none of them gets lost. */
+    private val sharedPages = object : SharedPages {
+        override suspend fun read() = withContext(Dispatchers.Main) { settings.value.layout.own to editing.value }
+
+        override suspend fun replace(before: List<OwnPage>, after: List<OwnPage>) = withContext(Dispatchers.Main) {
+            if (editing.value || settings.value.layout.own != before) return@withContext
+            store.update { it.copy(layout = it.layout.copy(own = after)) }
+            // The buttons may have moved under the finger.
+            pageSwitchedAt = SystemClock.elapsedRealtime()
+        }
+    }
+
     /** Null in the demo, without a passphrase and when the player does not want to share. */
     private val wingView: StateFlow<WingViewLink?> = settings
         .map { now -> (now.endpoint?.host to now.passphrase).takeIf { now.shareLayout && !now.demo } }
         .distinctUntilChanged()
         .map { target ->
             val (host, passphrase) = target ?: return@map null
-            if (host == null || passphrase == null) null else WingViewLink(host, passphrase)
+            if (host == null || passphrase == null) null else WingViewLink(host, passphrase, ownPages = sharedPages)
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -126,8 +144,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val alerts: StateFlow<Set<Alert>> = combine(telemetry, linkState) { values, state ->
         alertWatch.update(values.takeIf { state == LinkState.Online(stale = false) }, SystemClock.elapsedRealtime())
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
-    val page: StateFlow<DeckPage> = follower
-        .map { it.page }
+    val page: StateFlow<PageKey> = combine(follower, settings) { now, settings ->
+        // An own page may be gone by now.
+        now.page.takeIf { it in settings.layout.keys } ?: DeckPage.FLIGHT
+    }
         .stateIn(viewModelScope, SharingStarted.Eagerly, DeckPage.FLIGHT)
 
     init {
@@ -174,7 +194,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         editing.value = on
     }
 
-    fun openPage(page: DeckPage) = follower.update { it.opened(page) }
+    fun openPage(page: PageKey) = follower.update { it.opened(page) }
+
+    /** Adds an empty page of the player and opens it. */
+    fun addPage(name: String) {
+        val page = OwnPage(UUID.randomUUID().toString().take(8), name)
+        change { it.copy(layout = it.layout.copy(own = it.layout.own + page)) }
+        openPage(OwnKey(page.id))
+    }
 
     fun retry() {
         link.value?.retryNow()

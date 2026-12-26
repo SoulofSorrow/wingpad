@@ -20,9 +20,9 @@ class WingViewLinkTest {
 
     private fun passphrase(text: String) = (Passphrase.parse(text) as Parsed.Ok).value!!
 
-    private fun scenario(pc: MockWingView, timing: WingViewTiming = quick, body: suspend CoroutineScope.(WingViewLink) -> Unit) =
+    private fun scenario(pc: MockWingView, timing: WingViewTiming = quick, pages: SharedPages? = null, body: suspend CoroutineScope.(WingViewLink) -> Unit) =
         runBlocking(Dispatchers.Default) {
-            val link = WingViewLink("127.0.0.1", passphrase("correct horse"), pc.port, timing)
+            val link = WingViewLink("127.0.0.1", passphrase("correct horse"), pc.port, timing, pages)
             pc.use {
                 val job = launch { link.run() }
                 try {
@@ -53,6 +53,64 @@ class WingViewLinkTest {
             link.onPc.first { it == setOf(PanelId.LAMPS) }
             delay(100)
             assertEquals(listOf("OK", "OK", "OK"), pc.received.drop(1))
+        }
+    }
+
+    private class Shelf(var pages: List<OwnPage>, var busy: Boolean = false) : SharedPages {
+        override suspend fun read() = pages to busy
+        override suspend fun replace(before: List<OwnPage>, after: List<OwnPage>) {
+            if (!busy && pages == before) pages = after
+        }
+    }
+
+    private fun shelf() = Shelf(listOf(OwnPage("own", "", listOf("v_lights"))))
+
+    @Test
+    fun `signatures match the values in the protocol`() {
+        val signer = { Signer(passphrase("correct horse"), "000102030405060708090a0b0c0d0e0f", "f0e0d0c0b0a090807060504030201000") }
+        val read = "READ 1de12aca007e46dfa6a69ae3b8491edcfde83d15df2a40c0f488b7282d0c30ae"
+        assertEquals("READ", signer().open(read))
+        val pages = "PAGES free own::v_lights,v_eject;a1:4dc3bc6c6c:"
+        assertEquals("$pages 0dcaf6cb1d6438397cd3eb4214379276342117dce93249dfef725d9084ca8fca", signer().sign(pages))
+        assertNull("changed", signer().open(read.replace("READ", "WRITE - -")))
+        val used = signer().apply { open(read) }
+        assertNull("repeated", used.open(read))
+    }
+
+    @Test
+    fun `own pages are edited on the PC`() {
+        val pc = MockWingView("correct horse").apply { panels = "FLIGHT,PAGES" }
+        val shelf = shelf()
+        scenario(pc, pages = shelf) { link ->
+            link.onPc.first { it == setOf(PanelId.FLIGHT) }
+            while (pc.received.size < 2) delay(10)
+            assertEquals("OK PAGES", pc.received[1])
+            assertEquals("PAGES free own::v_lights", pc.ask("READ"))
+            assertEquals("PAGES free own::;a1:4dc3bc6c6c:v_eject", pc.ask("WRITE own::v_lights own::;a1:4dc3bc6c6c:v_eject"))
+            assertEquals(listOf(OwnPage("own", ""), OwnPage("a1", "M\u00fcll", listOf("v_eject"))), shelf.pages)
+            // Outdated, so nothing happens.
+            assertEquals("PAGES free own::;a1:4dc3bc6c6c:v_eject", pc.ask("WRITE own::v_lights -"))
+            shelf.busy = true
+            assertEquals("PAGES busy own::;a1:4dc3bc6c6c:v_eject", pc.ask("WRITE own::;a1:4dc3bc6c6c:v_eject -"))
+            pc.say("PANELS SHIP,PAGES")
+            link.onPc.first { it == setOf(PanelId.SHIP) }
+            assertEquals(1, pc.received.count { it.startsWith("WINGPAD") })
+        }
+    }
+
+    @Test
+    fun `orders without a signature or an offer change nothing`() {
+        val order = "WRITE own::v_lights own::v_eject"
+        for ((panels, line) in listOf("PAGES" to "$order ${"0".repeat(64)}", "PAGES" to order, "PAGES" to "READ", "FLIGHT" to order)) {
+            val pc = MockWingView("correct horse").apply { this.panels = panels }
+            val shelf = shelf()
+            scenario(pc, quick.copy(silenceMs = 60_000), shelf) { link ->
+                link.onPc.first { it != null }
+                while (pc.received.size < 2) delay(10)
+                pc.say(line)
+                withTimeout(3_000) { while (pc.received.count { it.startsWith("WINGPAD") } < 2) delay(20) }
+                assertEquals(line, shelf().pages, shelf.pages)
+            }
         }
     }
 

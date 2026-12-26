@@ -134,7 +134,9 @@ fun WingPadApp(model: AppViewModel, onAllowNetwork: () -> Unit) {
                         model.change { it.copy(panels = change(it.panels)) }
                     }
                 }
-                val deck = @Composable { fill: Boolean -> DeckScreen(model, settings, telemetry, state, fill, arranging) }
+                val deck = @Composable { fill: Boolean -> 
+                    DeckScreen(model, settings, telemetry, state, fill, arranging) { if (before == null) before = settings }
+                }
                 Row(Modifier.fillMaxSize()) {
                     if (wide) SideNavigation(tabs, tab, ::open)
                     Column(Modifier.weight(1f).fillMaxHeight()) {

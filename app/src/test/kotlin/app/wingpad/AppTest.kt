@@ -3,9 +3,12 @@ package app.wingpad
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -14,21 +17,26 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import app.wingpad.core.ActionCatalog
 import app.wingpad.core.DeckLayout
 import app.wingpad.core.DeckPage
 import app.wingpad.core.Endpoint
+import app.wingpad.core.OwnKey
+import app.wingpad.core.OwnPage
 import app.wingpad.core.PanelId
 import app.wingpad.core.PanelLayout
 import app.wingpad.core.Parsed
 import app.wingpad.core.Passphrase
 import app.wingpad.core.SplitLayout
 import app.wingpad.core.WINGVIEW_PORT
+import app.wingpad.core.encodeOwnPages
 import app.wingpad.mock.MockGameServer
 import app.wingpad.mock.MockWingView
 import app.wingpad.ui.actionIcon
@@ -208,10 +216,133 @@ class AppTest {
         screen.onNodeWithText("Fahrwerk").performClick()
         advance()
         val saved = SettingsStore(RuntimeEnvironment.getApplication()).settings.value.layout
-        assertEquals(listOf("v_toggle_landing_system"), saved.buttons(DeckPage.OWN))
+        assertEquals(listOf("v_toggle_landing_system"), saved.buttons(OwnKey("own")))
         screen.onNodeWithText("Fertig").performClick()
         advance()
         screen.onNodeWithContentDescription("Fahrwerk").assertIsDisplayed()
+    }
+
+    private fun ownPages() = SettingsStore(RuntimeEnvironment.getApplication()).settings.value.layout.own
+
+    /** Pages out of sight are not on the screen yet. */
+    private fun openPage(name: String) {
+        repeat(10) {
+            if (screen.onNodeWithText(name).isPresent()) return@repeat
+            screen.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeLeft() }
+            advance()
+        }
+        screen.onNodeWithText(name).performClick()
+        advance()
+    }
+
+    private fun namePage(name: String) {
+        screen.onNodeWithText("Name der Seite").performTextReplacement(name)
+        advance()
+        screen.onNodeWithText("Speichern").performClick()
+        advance()
+    }
+
+    @Test
+    @Config(qualifiers = "de-sw800dp-w1280dp-h800dp-land-hdpi")
+    fun `own pages are added, renamed and deleted`() = editOwnPages("tablet-landscape")
+
+    @Test
+    @Config(qualifiers = "de-sw800dp-w800dp-h1280dp-port-hdpi")
+    fun `own pages upright`() = editOwnPages("tablet-upright")
+
+    private fun editOwnPages(name: String) {
+        startDemo()
+        screen.onNodeWithText("Deck").performClick()
+        advance()
+        for (page in listOf("Handel", "Rettung")) {
+            screen.onNodeWithContentDescription("Neue Seite").performClick()
+            advance()
+            screen.onNodeWithText("Name der Seite").performTextInput(page)
+            advance()
+            save("$name-seite-name")
+            screen.onNodeWithText("Speichern").performClick()
+            advance()
+            // The new page is open and ready for its buttons.
+            screen.onNodeWithText("+ Taste").performClick()
+            advance()
+            screen.onNodeWithText("Aktionen suchen").performTextInput("fahrwerk")
+            advance()
+            screen.onNodeWithText("Fahrwerk").performClick()
+            advance()
+            screen.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)).performSemanticsAction(SemanticsActions.Dismiss)
+            advance()
+            save("$name-seite-bearbeiten")
+            screen.onNodeWithText("Fertig").performClick()
+            advance()
+        }
+        assertEquals(listOf("", "Handel", "Rettung"), ownPages().map { it.name })
+        assertEquals(listOf("v_toggle_landing_system"), ownPages().last().actions)
+        screen.onNodeWithContentDescription("Fahrwerk").assertIsDisplayed()
+        save("$name-seite-fertig")
+
+        // Discarding takes back a new page as well.
+        screen.onNodeWithContentDescription("Neue Seite").performClick()
+        advance()
+        namePage("Irrtum")
+        screen.onNodeWithText("Verwerfen").performClick()
+        advance()
+        assertEquals(3, ownPages().size)
+
+        openPage("Handel")
+        screen.onNodeWithText("Bearbeiten").performClick()
+        advance()
+        screen.onNodeWithText("Umbenennen").performClick()
+        advance()
+        namePage("  Fracht ")
+        assertEquals(listOf("", "Fracht", "Rettung"), ownPages().map { it.name })
+        screen.onNodeWithText("Seite löschen").performClick()
+        advance()
+        assertEquals(listOf("", "Rettung"), ownPages().map { it.name })
+        assertFalse(screen.onNodeWithText("Fracht").isPresent())
+        screen.onNodeWithText("Verwerfen").performClick()
+        advance()
+        assertEquals(listOf("", "Handel", "Rettung"), ownPages().map { it.name })
+    }
+
+    @Test
+    @Config(qualifiers = "de-sw800dp-w1280dp-h800dp-land-hdpi")
+    fun `the PC edits own pages, but not while the tablet does`(): Unit = MockGameServer(passphrase = "pilot words").use { game ->
+        MockWingView("pilot words", WINGVIEW_PORT).use { pc ->
+            pc.panels = "PAGES"
+            connect(game)
+            // Answers need the main thread, which this test drives.
+            fun ask(line: String): String {
+                val answer = java.util.concurrent.CompletableFuture.supplyAsync { pc.ask(line) }
+                while (!answer.isDone) advance(50)
+                return answer.get()
+            }
+            assertEquals("PAGES free own::", ask("READ"))
+            val pages = listOf(OwnPage("own", ""), OwnPage("a1", "Vom PC", listOf("v_eject", "v_toggle_landing_system")))
+            assertEquals("PAGES free ${encodeOwnPages(pages)}", ask("WRITE own:: ${encodeOwnPages(pages)}"))
+            assertEquals(pages, ownPages())
+            advance()
+            openPage("Vom PC")
+            save("tablet-landscape-seite-vom-pc")
+
+            // A press meant for the button that was here before is dropped.
+            val swapped = listOf(pages[0], pages[1].copy(actions = pages[1].actions.reversed()))
+            ask("WRITE ${encodeOwnPages(pages)} ${encodeOwnPages(swapped)}")
+            androidx.lifecycle.ViewModelProvider(screen.activity)[AppViewModel::class.java].press("v_toggle_landing_system")
+            advance()
+            assertEquals(emptyList<Any>(), game.presses.toList())
+            screen.onNodeWithContentDescription("Fahrwerk").performClick()
+            advance()
+            assertEquals(1, game.presses.size)
+
+            screen.onNodeWithText("Bearbeiten").performClick()
+            advance()
+            assertEquals("PAGES busy ${encodeOwnPages(swapped)}", ask("WRITE ${encodeOwnPages(swapped)} -"))
+            screen.onNodeWithText("Fertig").performClick()
+            advance()
+            assertEquals("PAGES free -", ask("WRITE ${encodeOwnPages(swapped)} -"))
+            // The open page is gone, so the deck shows one that exists.
+            screen.onNodeWithContentDescription("VTOL").assertIsDisplayed()
+        }
     }
 
     @Test
@@ -318,7 +449,7 @@ class AppTest {
             advance()
             save("tablet-landscape-wingview-optionen")
             screen.onNodeWithText("Mit WingView verbunden. Was der PC zeigt, fehlt hier.").assertIsDisplayed()
-            screen.onNodeWithText("Anzeigen mit WingView aufteilen").performClick()
+            screen.onNodeWithText("Anzeigen und Seiten mit WingView teilen").performClick()
             advance()
             screen.onNodeWithText("Cockpit").performClick()
             advance()
@@ -562,6 +693,18 @@ class SettingsStoreTest {
         assertFalse(store.connect(endpoint, passphrase, "pilot words"))
         assertEquals(passphrase, store.settings.value.passphrase)
         assertNull(SettingsStore(context, Broken).settings.value.passphrase)
+    }
+
+    @Test
+    fun `the own page of version 0_8 survives the update`() {
+        context.getSharedPreferences("settings", 0).edit().putString("layout", "SCAN:v_lights\nOWN:v_eject,mobiglas").commit()
+        val store = SettingsStore(context, Reverse)
+        val expected = listOf(OwnPage("own", "", listOf("v_eject", "mobiglas")))
+        assertEquals(expected, store.settings.value.layout.own)
+        store.update { it.copy(vibrate = false) }
+        assertEquals(expected, SettingsStore(context, Reverse).settings.value.layout.own)
+        store.update { it.copy(layout = it.layout.delete(OwnKey("own"))) }
+        assertEquals(emptyList<OwnPage>(), SettingsStore(context, Reverse).settings.value.layout.own)
     }
 
     @Test

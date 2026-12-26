@@ -239,9 +239,15 @@
     <string name="intoxication_overdose">Überdosis</string>
     <string name="full_screen">Vollbild</string>
     <string name="full_screen_hint">Blendet die Leisten von Android aus. Wische vom Rand, um sie kurz zu zeigen.</string>
-    <string name="share_layout">Anzeigen mit WingView aufteilen</string>
-    <string name="share_layout_hint">Lässt weg, was WingView auf deinem PC zeigt. Ohne WingView bleibt alles hier.</string>
+    <string name="share_layout">Anzeigen und Seiten mit WingView teilen</string>
+    <string name="share_layout_hint">Lässt weg, was WingView auf deinem PC zeigt, und erlaubt dir, deine eigenen Seiten am PC zu bearbeiten. Ohne WingView bleibt alles hier.</string>
     <string name="share_layout_connected">Mit WingView verbunden. Was der PC zeigt, fehlt hier.</string>
     <string name="on_pc">Auf dem PC</string>
     <string name="all_on_pc">Dein PC zeigt gerade alle deine Anzeigen.</string>
+    <string name="new_page">Neue Seite</string>
+    <string name="page_name">Name der Seite</string>
+    <string name="rename_page">Umbenennen</string>
+    <string name="delete_page">Seite löschen</string>
+    <string name="save_name">Speichern</string>
+    <string name="cancel">Abbrechen</string>
 </resources>

@@ -14,6 +14,7 @@ import app.wingpad.core.PanelLayout
 import app.wingpad.core.Parsed
 import app.wingpad.core.Passphrase
 import app.wingpad.core.SplitLayout
+import app.wingpad.core.encodeOwnPages
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,6 +72,7 @@ class SettingsStore(context: Context, private val secrets: SecretBox = KeystoreS
             putBoolean("shareLayout", now.shareLayout)
             putInt("holdMs", now.holdMs)
             putString("layout", now.layout.encode())
+            putString("ownPages", encodeOwnPages(now.layout.own))
             putInt("buttonSize", now.buttonSize)
             putString("panels", now.panels.encode())
             putFloat("splitRatio", now.split.ratio)
@@ -114,7 +116,7 @@ class SettingsStore(context: Context, private val secrets: SecretBox = KeystoreS
             banner = preferences.getBoolean("banner", defaults.banner),
             shareLayout = preferences.getBoolean("shareLayout", defaults.shareLayout),
             holdMs = preferences.getInt("holdMs", defaults.holdMs).coerceIn(HOLD_RANGE_MS),
-            layout = DeckLayout.decode(preferences.getString("layout", null)),
+            layout = DeckLayout.decode(preferences.getString("layout", null), preferences.getString("ownPages", null)),
             buttonSize = preferences.getInt("buttonSize", defaults.buttonSize),
             panels = PanelLayout.decode(preferences.getString("panels", null)),
             split = SplitLayout(deckFirst = preferences.getBoolean("deckFirst", defaults.split.deckFirst))

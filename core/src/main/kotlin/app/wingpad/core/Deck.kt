@@ -1,19 +1,34 @@
 package app.wingpad.core
 
-/** [OWN] starts empty and is for the player to fill. */
-enum class DeckPage { FLIGHT, ASSIST, COMBAT, SHIP, MINING, SALVAGE, SCAN, ON_FOOT, EMOTES, OWN }
+/** Names a page of the deck. */
+sealed interface PageKey
 
-/** Which buttons each page holds, in order. */
-data class DeckLayout(val pages: Map<DeckPage, List<String>>) {
-    fun buttons(page: DeckPage): List<String> = pages[page].orEmpty()
+/** The pages every player has. */
+enum class DeckPage : PageKey { FLIGHT, ASSIST, COMBAT, SHIP, MINING, SALVAGE, SCAN, ON_FOOT, EMOTES }
 
-    fun add(page: DeckPage, action: String): DeckLayout =
+/** A page the player has made. */
+data class OwnKey(val id: String) : PageKey
+
+/** Which buttons each page holds, in order. [own] are the pages of the player. */
+data class DeckLayout(val pages: Map<DeckPage, List<String>>, val own: List<OwnPage> = listOf(FIRST_OWN)) {
+    val keys: List<PageKey> get() = DeckPage.entries + own.map { OwnKey(it.id) }
+
+    fun buttons(page: PageKey): List<String> = when (page) {
+        is DeckPage -> pages[page].orEmpty()
+        is OwnKey -> own.find { it.id == page.id }?.actions.orEmpty()
+    }
+
+    fun rename(page: OwnKey, name: String): DeckLayout = copy(own = own.map { if (it.id == page.id) it.copy(name = name) else it })
+
+    fun delete(page: OwnKey): DeckLayout = copy(own = own.filter { it.id != page.id })
+
+    fun add(page: PageKey, action: String): DeckLayout =
         if (action in buttons(page)) this else with(page, buttons(page) + action)
 
-    fun remove(page: DeckPage, action: String): DeckLayout = with(page, buttons(page) - action)
+    fun remove(page: PageKey, action: String): DeckLayout = with(page, buttons(page) - action)
 
     /** Moves a button by [offset] places; a move past either end stops there. */
-    fun move(page: DeckPage, action: String, offset: Int): DeckLayout {
+    fun move(page: PageKey, action: String, offset: Int): DeckLayout {
         val from = buttons(page).indexOf(action)
         if (from < 0) return this
         val rest = buttons(page).toMutableList().apply { removeAt(from) }
@@ -22,25 +37,36 @@ data class DeckLayout(val pages: Map<DeckPage, List<String>>) {
     }
 
     /** Puts a button where [target] is now. */
-    fun moveTo(page: DeckPage, action: String, target: String): DeckLayout =
+    fun moveTo(page: PageKey, action: String, target: String): DeckLayout =
         with(page, buttons(page).movedTo({ it == action }, { it == target }))
 
-    fun reset(page: DeckPage): DeckLayout = with(page, DEFAULT.buttons(page))
+    fun reset(page: PageKey): DeckLayout = with(page, DEFAULT.buttons(page))
 
-    /** One line per page: `PAGE:action,action`. */
+    /** The pages without the own ones, one line per page: `PAGE:action,action`. */
     fun encode(): String = pages.entries.joinToString("\n") { (page, actions) -> "${page.name}:${actions.joinToString(",")}" }
 
-    private fun with(page: DeckPage, actions: List<String>) = DeckLayout(pages + (page to actions))
+    private fun with(page: PageKey, actions: List<String>) = when (page) {
+        is DeckPage -> copy(pages = pages + (page to actions))
+        is OwnKey -> copy(own = own.map { if (it.id == page.id) it.copy(actions = actions) else it })
+    }
 
     companion object {
-        /** Reads [encode]'s output. Unknown pages are dropped and missing ones get their defaults. */
-        fun decode(text: String?): DeckLayout {
-            if (text.isNullOrBlank()) return DEFAULT
-            val stored = text.lines().mapNotNull { line ->
-                val page = DeckPage.entries.find { it.name == line.substringBefore(':') } ?: return@mapNotNull null
-                page to line.substringAfter(':', "").split(',').filter(String::isNotBlank).distinct()
-            }.toMap()
-            return DeckLayout(DEFAULT.pages + stored)
+        /** The page "Own" that every player starts with. */
+        private val FIRST_OWN = OwnPage("own", "")
+
+        /**
+         * Reads [encode]'s output. Unknown pages are dropped and missing ones get their defaults.
+         * [own] is the output of [encodeOwnPages]. Up to version 0.8 there was a single own page,
+         * stored as `OWN` in [text]; it is taken over while [own] is missing.
+         */
+        fun decode(text: String?, own: String? = null): DeckLayout {
+            val stored = text.orEmpty().lines().associate { line ->
+                line.substringBefore(':') to line.substringAfter(':', "").split(',').filter(String::isNotBlank).distinct()
+            }
+            return DeckLayout(
+                pages = DeckPage.entries.mapNotNull { page -> (stored[page.name] ?: DEFAULT.pages[page])?.let { page to it } }.toMap(),
+                own = own?.let(::decodeOwnPages) ?: listOf(FIRST_OWN.copy(actions = stored["OWN"].orEmpty())),
+            )
         }
 
         val DEFAULT: DeckLayout = DeckLayout(
@@ -125,8 +151,8 @@ fun suggestedPage(telemetry: Telemetry?): DeckPage? {
  * Follows the situation, but keeps a page the player opened until the situation changes.
  * This changes only what is shown; it never sends an action.
  */
-data class PageFollower(val page: DeckPage = DeckPage.FLIGHT, private val lastSuggestion: DeckPage? = null) {
-    fun opened(page: DeckPage): PageFollower = copy(page = page)
+data class PageFollower(val page: PageKey = DeckPage.FLIGHT, private val lastSuggestion: DeckPage? = null) {
+    fun opened(page: PageKey): PageFollower = copy(page = page)
 
     fun suggest(suggestion: DeckPage?): PageFollower =
         if (suggestion == null || suggestion == lastSuggestion) this else PageFollower(suggestion, suggestion)
