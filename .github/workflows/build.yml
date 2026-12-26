@@ -1,5 +1,5 @@
 # Gitea mirrors this repository to GitHub. Each push to main is built and tested here, and each
-# tag v* becomes a release on GitHub. `make tag` publishes the release on Gitea.
+# tag v* becomes a release on GitHub. `make tag` pushes such a tag.
 name: Build
 
 on:
@@ -26,23 +26,24 @@ jobs:
           java-version: 21
       - name: Test and lint
         run: make test lint
-      - name: Build without the release key
-        if: github.ref_type != 'tag'
-        run: make build
-      - name: Build with the release key
-        if: github.ref_type == 'tag'
+      - name: Build
         env:
           KEYSTORE_BASE64: ${{ secrets.WINGPAD_KEYSTORE_BASE64 }}
           WINGPAD_KEYSTORE_PASSWORD: ${{ secrets.WINGPAD_KEYSTORE_PASSWORD }}
           WINGPAD_KEY_ALIAS: ${{ secrets.WINGPAD_KEY_ALIAS }}
-          WINGPAD_KEY_PASSWORD: ${{ secrets.WINGPAD_KEY_PASSWORD }}
-        # Never publish an APK with the debug key of the runner: no update would install over it.
+          # keytool gives the key the password of the keystore.
+          WINGPAD_KEY_PASSWORD: ${{ secrets.WINGPAD_KEY_PASSWORD || secrets.WINGPAD_KEYSTORE_PASSWORD }}
         run: |
-          test -n "$KEYSTORE_BASE64" || { echo "::error::The secret WINGPAD_KEYSTORE_BASE64 is missing"; exit 1; }
-          export WINGPAD_KEYSTORE="$RUNNER_TEMP/release.jks"
-          base64 -di <<< "$KEYSTORE_BASE64" > "$WINGPAD_KEYSTORE"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export WINGPAD_KEYSTORE="$RUNNER_TEMP/release.jks"
+            base64 -di <<< "$KEYSTORE_BASE64" > "$WINGPAD_KEYSTORE"
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            # Never publish an APK with the debug key of the runner: no update would install over it.
+            echo "::error::The secret WINGPAD_KEYSTORE_BASE64 is missing"
+            exit 1
+          fi
           make build
-          rm "$WINGPAD_KEYSTORE"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
       - name: Publish the release
         if: github.ref_type == 'tag'
         env:

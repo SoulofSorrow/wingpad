@@ -29,22 +29,20 @@ An APK signed with another key does not install over the old one. Uninstall the 
 
 ## Release
 
+Only GitHub builds releases, never a computer at home. Gitea mirrors the repository to GitHub, including tags. `.github/workflows/build.yml` runs there: each push to `main` is tested and built, and each tag `v*` also becomes a release with the APK and the licenses.
+
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`.
-2. Add a `## [x.y.z]` section to `CHANGELOG.md` and commit.
-3. Run `make tag` with the signing variables set. It needs a Gitea remote named `origin` and the client `tea`, signed in with `tea login add`. If a step fails, the target removes the tag and the release again.
+2. Add a `## [x.y.z]` section to `CHANGELOG.md`, commit and push.
+3. Run `make tag`. It checks, tests and pushes the tag to Gitea. The release is on GitHub some minutes later.
 
-## Release on GitHub
-
-Gitea mirrors the repository to GitHub, including tags. `.github/workflows/build.yml` runs there: each push to `main` is tested and built, and each tag `v*` also becomes a release with the APK and the licenses. So `make tag` publishes on both.
-
-A release needs these secrets in the settings of the GitHub repository (**Secrets and variables > Actions**). Without them the run for a tag stops before anything is published.
+A release needs these secrets in the settings of the GitHub repository (**Secrets and variables > Actions**). Without them the run for a tag stops before anything is published. Runs for `main` sign with the key, too, and print its fingerprint.
 
 | Secret | Content |
 | --- | --- |
 | `WINGPAD_KEYSTORE_BASE64` | The keystore file as text: `base64 -w0 ~/wingpad.jks` |
 | `WINGPAD_KEYSTORE_PASSWORD` | Password of the keystore |
 | `WINGPAD_KEY_ALIAS` | Name of the key, `wingpad` in the example above |
-| `WINGPAD_KEY_PASSWORD` | Password of the key |
+| `WINGPAD_KEY_PASSWORD` | Password of the key, only if it differs from that of the keystore |
 
 On Windows, in PowerShell and signed in to `gh`; `keytool` and `gh` ask for the passwords:
 
@@ -53,16 +51,14 @@ keytool -genkeypair -keystore "$HOME\wingpad.jks" -alias wingpad -keyalg RSA -ke
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\wingpad.jks")) | gh secret set WINGPAD_KEYSTORE_BASE64 -R SoulofSorrow/wingpad
 gh secret set WINGPAD_KEY_ALIAS -R SoulofSorrow/wingpad --body wingpad
 gh secret set WINGPAD_KEYSTORE_PASSWORD -R SoulofSorrow/wingpad
-gh secret set WINGPAD_KEY_PASSWORD -R SoulofSorrow/wingpad
 ```
 
 Keep a copy of the file and the password in a safe place. Without them no update can ever install over the app.
 
-- Use the same key for GitHub and for `make tag`, otherwise the two APKs do not install over each other.
+- An APK built at home installs over the one from GitHub only if the same key signed it.
 - Push only to Gitea. The mirror overwrites changes made on GitHub.
 - If the token of the mirror is a classic token, it needs the scope `workflow`, otherwise GitHub refuses pushes that change the workflow.
 - The tag must match `versionName`.
-- If `make tag` fails after the push, it removes the tag on Gitea. Look on GitHub whether a release was published by then, and delete it there.
 
 ## First push to Gitea
 
