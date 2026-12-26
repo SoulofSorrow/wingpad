@@ -4,6 +4,16 @@ An Android app that turns a phone or tablet into a second cockpit panel for Star
 
 This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.
 
+## Screenshots
+
+| Split: cockpit and deck | Deck |
+| --- | --- |
+| ![Split: cockpit and deck](docs/images/split.jpg) | ![Deck](docs/images/deck.jpg) |
+| **Missile alert** | **Pilot** |
+| ![Missile alert](docs/images/alert.jpg) | ![Pilot](docs/images/pilot.jpg) |
+
+Demo data on a tablet, German version. The app is also available in English.
+
 ## What it does
 
 - **Cockpit:** heading, speed, altitude, climb, G-force, boost, shields per face, hull, fuel, warning lamps, quantum drive, weapons, power systems.

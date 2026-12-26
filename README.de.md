@@ -4,6 +4,16 @@ Eine Android-App, die Handy oder Tablet zum zweiten Cockpit-Panel für Star Citi
 
 Dieses Projekt ist inoffiziell und unabhängig. Es wird von Roberts Space Industries und Cloud Imperium Games weder unterstützt noch empfohlen.
 
+## Bilder
+
+| Geteilt: Cockpit und Deck | Deck |
+| --- | --- |
+| ![Geteilt: Cockpit und Deck](docs/images/split.jpg) | ![Deck](docs/images/deck.jpg) |
+| **Raketenalarm** | **Pilot** |
+| ![Raketenalarm](docs/images/alert.jpg) | ![Pilot](docs/images/pilot.jpg) |
+
+Demo-Daten auf einem Tablet.
+
 ## Was sie kann
 
 - **Cockpit:** Kurs, Tempo, Höhe, Steigen, G-Kraft, Boost, Schilde je Seite, Hülle, Treibstoff, Warnlampen, Quantum-Antrieb, Waffen, Energiesysteme.

@@ -20,3 +20,4 @@
 | [changes/2026-12-26-close-connections-in-background.md](changes/2026-12-26-close-connections-in-background.md) | Connections close when the app leaves the screen |
 | [changes/2026-12-26-own-pages.md](changes/2026-12-26-own-pages.md) | Any number of own deck pages, also edited in WingView |
 | [changes/2026-12-26-banner-test-windows.md](changes/2026-12-26-banner-test-windows.md) | The banner test passes on Windows |
+| [changes/2026-12-26-readme-screenshots.md](changes/2026-12-26-readme-screenshots.md) | Screenshots in both READMEs |

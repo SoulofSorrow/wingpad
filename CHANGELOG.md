@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 ### Added
 
 - Any number of own deck pages: **+** adds one, and WingView edits them on the PC. Details: [docs/changes/2026-12-26-own-pages.md](docs/changes/2026-12-26-own-pages.md)
+- Screenshots in the README. Details: [docs/changes/2026-12-26-readme-screenshots.md](docs/changes/2026-12-26-readme-screenshots.md)
 
 ### Changed
 
