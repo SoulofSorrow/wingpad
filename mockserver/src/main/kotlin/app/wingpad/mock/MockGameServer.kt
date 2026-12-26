@@ -67,6 +67,9 @@ class MockGameServer(
     var refused = 0
         private set
 
+    /** Number of clients that receive frames. */
+    val openStreams: Int get() = streams.size
+
     private val server: Server = OkHttpServerBuilder
         .forPort(InetSocketAddress(host, port), InsecureServerCredentials.create())
         .executor(workers)

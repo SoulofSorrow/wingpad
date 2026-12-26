@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import app.wingpad.core.ActionCatalog
 import app.wingpad.core.DeckLayout
 import app.wingpad.core.DeckPage
@@ -371,6 +372,35 @@ class AppTest {
         advance(1_500)
         screen.onNodeWithText("Deck").performClick()
         advance()
+    }
+
+    @Test
+    fun `the game connection closes while the app is away`(): Unit = MockGameServer(passphrase = "pilot words").use { game ->
+        connect(game)
+        assertEquals(1, game.openStreams)
+        screen.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        advance()
+        assertEquals(0, game.openStreams)
+        screen.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        advance(1_500)
+        assertEquals(1, game.openStreams)
+    }
+
+    @Test
+    fun `the WingView connection closes while the app is away`(): Unit = MockGameServer(passphrase = "pilot words").use { game ->
+        MockWingView("pilot words", WINGVIEW_PORT).use { pc ->
+            connect(game)
+            fun answers(): Int {
+                val before = pc.received.size
+                pc.say("PANELS LAMPS")
+                advance()
+                return pc.received.size - before
+            }
+            assertEquals(1, answers())
+            screen.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+            advance()
+            assertEquals(0, answers())
+        }
     }
 
     @Test

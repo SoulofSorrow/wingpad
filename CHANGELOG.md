@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ### Fixed
 
+- The connections to the game and to WingView stayed open when the app left the screen, and the return opened more. Details: [docs/changes/2026-12-26-close-connections-in-background.md](docs/changes/2026-12-26-close-connections-in-background.md)
 - The banner test passes on Windows. Details: [docs/changes/2026-12-26-banner-test-windows.md](docs/changes/2026-12-26-banner-test-windows.md)
 
 ## [0.8.0] - 2026-12-25

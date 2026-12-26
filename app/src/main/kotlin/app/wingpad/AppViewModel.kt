@@ -159,13 +159,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             combine(link, foreground, networkAllowed) { link, visible, allowed ->
                 link.takeIf { visible && (allowed || it is DemoLink) }
             }.distinctUntilChanged().collectLatest { active ->
-                if (active != null) launch(Dispatchers.Default) { active.run() }.join()
+                if (active != null) withContext(Dispatchers.Default) { active.run() }
             }
         }
         viewModelScope.launch {
             combine(wingView, foreground, networkAllowed) { link, visible, allowed -> link.takeIf { visible && allowed } }
                 .distinctUntilChanged()
-                .collectLatest { active -> if (active != null) launch(Dispatchers.Default) { active.run() }.join() }
+                .collectLatest { active -> if (active != null) withContext(Dispatchers.Default) { active.run() } }
         }
         viewModelScope.launch {
             combine(telemetry.map(::suggestedPage).distinctUntilChanged(), settings.map { it.autoPage }.distinctUntilChanged(), editing) { page, auto, busy ->
