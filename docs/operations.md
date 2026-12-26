@@ -33,6 +33,25 @@ An APK signed with another key does not install over the old one. Uninstall the 
 2. Add a `## [x.y.z]` section to `CHANGELOG.md` and commit.
 3. Run `make tag` with the signing variables set. It needs a Gitea remote named `origin` and the client `tea`, signed in with `tea login add`. If a step fails, the target removes the tag and the release again.
 
+## Release on GitHub
+
+Gitea mirrors the repository to GitHub, including tags. `.github/workflows/build.yml` runs there: each push to `main` is tested and built, and each tag `v*` also becomes a release with the APK and the licenses. So `make tag` publishes on both.
+
+A release needs these secrets in the settings of the GitHub repository (**Secrets and variables > Actions**). Without them the run for a tag stops before anything is published.
+
+| Secret | Content |
+| --- | --- |
+| `WINGPAD_KEYSTORE_BASE64` | The keystore file as text: `base64 -w0 ~/wingpad.jks` |
+| `WINGPAD_KEYSTORE_PASSWORD` | Password of the keystore |
+| `WINGPAD_KEY_ALIAS` | Name of the key, `wingpad` in the example above |
+| `WINGPAD_KEY_PASSWORD` | Password of the key |
+
+- Use the same key for GitHub and for `make tag`, otherwise the two APKs do not install over each other.
+- Push only to Gitea. The mirror overwrites changes made on GitHub.
+- If the token of the mirror is a classic token, it needs the scope `workflow`, otherwise GitHub refuses pushes that change the workflow.
+- The tag must match `versionName`.
+- If `make tag` fails after the push, it removes the tag on Gitea. Look on GitHub whether a release was published by then, and delete it there.
+
 ## First push to Gitea
 
 1. Create an empty repository in Gitea, without README, license or `.gitignore`.

@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 - `make` finds the JDK and the Android SDK by itself. Details: [docs/changes/2026-12-26-build-env.md](docs/changes/2026-12-26-build-env.md)
 
+- GitHub builds and tests each push to `main` and publishes a release for each tag. Details: [docs/changes/2026-12-26-github-releases.md](docs/changes/2026-12-26-github-releases.md)
+
 ### Fixed
 
 - The connections to the game and to WingView stayed open when the app left the screen, and the return opened more. Details: [docs/changes/2026-12-26-close-connections-in-background.md](docs/changes/2026-12-26-close-connections-in-background.md)

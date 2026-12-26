@@ -10,7 +10,7 @@ APK := app/build/outputs/apk/release/app-release.apk
 PORT ?= 2942
 PASSPHRASE ?= demo
 
-.PHONY: help build test lint install mock tag clean
+.PHONY: help build test lint install mock notes tag clean
 
 help: ## Show the targets
 	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -32,6 +32,11 @@ install: ## Install the release APK on the connected phone
 mock: ## Start a fake game for a phone in the same network
 	$(GRADLE) -q :mockserver:run --args="$(PORT) $(PASSPHRASE)"
 
+notes: ## Write the changelog section of the version to dist/notes.md
+	@mkdir -p dist
+	@awk -v v="$(VERSION)" 'index($$0, "## [" v "]") == 1 {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > dist/notes.md
+	@grep -q '[^[:space:]]' dist/notes.md || { echo "CHANGELOG.md has no section for $(VERSION)"; exit 1; }
+
 tag: ## Check, tag and publish the version from app/build.gradle.kts
 	@test -n "$(VERSION)" || { echo "versionName not found"; exit 1; }
 	@test -z "$$(git status --porcelain)" || { echo "Working tree is not clean"; exit 1; }
@@ -39,9 +44,7 @@ tag: ## Check, tag and publish the version from app/build.gradle.kts
 	@! git ls-remote --exit-code --tags origin "$(TAG)" >/dev/null || { echo "Tag $(TAG) exists on origin"; exit 1; }
 	@test -n "$${WINGPAD_KEYSTORE:-}" || { echo "Set WINGPAD_KEYSTORE; releases need your own key"; exit 1; }
 	@tea login status >/dev/null || { echo "Sign in first: tea login add"; exit 1; }
-	@mkdir -p dist
-	@awk -v v="$(VERSION)" 'index($$0, "## [" v "]") == 1 {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > dist/notes.md
-	@grep -q '[^[:space:]]' dist/notes.md || { echo "CHANGELOG.md has no section for $(VERSION)"; exit 1; }
+	@$(MAKE) notes
 	$(MAKE) test lint build
 	cp $(APK) dist/wingpad-$(VERSION).apk
 	git tag -a "$(TAG)" -m "$(TAG)"

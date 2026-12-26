@@ -1,0 +1,58 @@
+# Gitea mirrors this repository to GitHub. Each push to main is built and tested here, and each
+# tag v* becomes a release on GitHub. `make tag` publishes the release on Gitea.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    # Gitea reads this folder, too.
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Test and lint
+        run: make test lint
+      - name: Build without the release key
+        if: github.ref_type != 'tag'
+        run: make build
+      - name: Build with the release key
+        if: github.ref_type == 'tag'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.WINGPAD_KEYSTORE_BASE64 }}
+          WINGPAD_KEYSTORE_PASSWORD: ${{ secrets.WINGPAD_KEYSTORE_PASSWORD }}
+          WINGPAD_KEY_ALIAS: ${{ secrets.WINGPAD_KEY_ALIAS }}
+          WINGPAD_KEY_PASSWORD: ${{ secrets.WINGPAD_KEY_PASSWORD }}
+        # Never publish an APK with the debug key of the runner: no update would install over it.
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "::error::The secret WINGPAD_KEYSTORE_BASE64 is missing"; exit 1; }
+          export WINGPAD_KEYSTORE="$RUNNER_TEMP/release.jks"
+          base64 -d <<< "$KEYSTORE_BASE64" > "$WINGPAD_KEYSTORE"
+          make build
+          rm "$WINGPAD_KEYSTORE"
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          test "$GITHUB_REF_NAME" = "v$version" || { echo "::error::The tag is not v$version"; exit 1; }
+          make notes
+          cp app/build/outputs/apk/release/app-release.apk "dist/wingpad-$version.apk"
+          # The developer terms of the game ask for the licenses with every copy.
+          zip -qr "dist/wingpad-$version-licenses.zip" LICENSE third_party
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file dist/notes.md \
+            "dist/wingpad-$version.apk" "dist/wingpad-$version-licenses.zip"
