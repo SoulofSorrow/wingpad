@@ -42,7 +42,7 @@ The app connects directly to the telemetry service of the game over your home ne
 - The app never sends an action by itself.
 - Eject, emergency exit, self destruct, jettison and switching the IFCS core need a press of 1.5 seconds.
 - The app has been tested against a mock of the game, not against the game itself.
-- Before you share the app with others, name a support and privacy contact here. The developer terms of the game require it.
+- Help and questions about privacy: [open an issue on GitHub](https://github.com/SoulofSorrow/wingpad/issues). Issues are public, so never write your passphrase there.
 
 ## Build
 

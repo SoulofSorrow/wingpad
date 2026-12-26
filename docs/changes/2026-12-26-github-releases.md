@@ -2,7 +2,7 @@
 date: 2026-12-26
 type: feature
 scope: build, release
-files: [.github/workflows/build.yml, Makefile, CHANGELOG.md, docs/README.md, docs/operations.md]
+files: [.github/workflows/build.yml, Makefile, CHANGELOG.md, docs/README.md, docs/operations.md, README.md, README.de.md]
 breaking: false
 ---
 # Builds and releases on GitHub
@@ -13,6 +13,7 @@ Releases existed only on Gitea, which mirrors to GitHub. The releases should be 
 ## Change
 - `.github/workflows/build.yml`: tests and builds each push to `main`. A tag `v*` also publishes a release with the APK and a ZIP with the licenses and the section of `CHANGELOG.md`.
 - `Makefile`: `make notes` writes that section, for `make tag` and for GitHub.
+- READMEs: GitHub Issues as the contact for help and privacy, which the developer terms of the game require.
 
 ## Decisions
 - The signing key comes from GitHub secrets and is written to the temporary folder of the run only. Without the secrets a tag publishes nothing: an APK with the debug key of the runner could never be updated.

@@ -42,7 +42,7 @@ Die App verbindet sich über dein Heimnetz direkt mit dem Telemetrie-Dienst des 
 - Die App sendet nie von selbst eine Aktion.
 - Schleudersitz, Notausstieg, Selbstzerstörung, Frachtabwurf und das Schalten des IFCS-Kerns brauchen 1,5 Sekunden Druck.
 - Die App wurde gegen eine Nachbildung des Spiels getestet, nicht gegen das Spiel selbst.
-- Bevor du die App an andere weitergibst, nenne hier einen Kontakt für Support und Datenschutz. Die Entwicklerbedingungen des Spiels verlangen das.
+- Hilfe und Fragen zum Datenschutz: [Issue auf GitHub öffnen](https://github.com/SoulofSorrow/wingpad/issues). Issues sind öffentlich, schreibe dort also nie deine Passphrase hinein.
 
 ## Bauen
 

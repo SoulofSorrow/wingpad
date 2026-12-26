@@ -46,6 +46,18 @@ A release needs these secrets in the settings of the GitHub repository (**Secret
 | `WINGPAD_KEY_ALIAS` | Name of the key, `wingpad` in the example above |
 | `WINGPAD_KEY_PASSWORD` | Password of the key |
 
+On Windows, in PowerShell and signed in to `gh`; `keytool` and `gh` ask for the passwords:
+
+```powershell
+keytool -genkeypair -keystore "$HOME\wingpad.jks" -alias wingpad -keyalg RSA -keysize 4096 -validity 10000
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\wingpad.jks")) | gh secret set WINGPAD_KEYSTORE_BASE64 -R SoulofSorrow/wingpad
+gh secret set WINGPAD_KEY_ALIAS -R SoulofSorrow/wingpad --body wingpad
+gh secret set WINGPAD_KEYSTORE_PASSWORD -R SoulofSorrow/wingpad
+gh secret set WINGPAD_KEY_PASSWORD -R SoulofSorrow/wingpad
+```
+
+Keep a copy of the file and the password in a safe place. Without them no update can ever install over the app.
+
 - Use the same key for GitHub and for `make tag`, otherwise the two APKs do not install over each other.
 - Push only to Gitea. The mirror overwrites changes made on GitHub.
 - If the token of the mirror is a classic token, it needs the scope `workflow`, otherwise GitHub refuses pushes that change the workflow.
