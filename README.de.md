@@ -46,10 +46,9 @@ Die App verbindet sich über dein Heimnetz direkt mit dem Telemetrie-Dienst des 
 
 ## Bauen
 
-Nötig sind JDK 17 oder neuer und das Android SDK (Plattform 37.2).
+Nötig sind JDK 17 oder neuer und das Android SDK (Plattform 37.2). `make` findet beides in den üblichen Ordnern.
 
 ```bash
-echo "sdk.dir=/pfad/zum/Android/sdk" > local.properties
 make test
 make build     # app/build/outputs/apk/release/app-release.apk
 make mock      # nachgebildetes Spiel auf Port 2942, Passphrase "demo"

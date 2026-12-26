@@ -1,7 +1,7 @@
 # Contributing
 
 1. Read [docs/README.md](docs/README.md) first.
-2. Install JDK 17 or later and the Android SDK, then set `sdk.dir` in `local.properties`.
+2. Install JDK 17 or later and the Android SDK. `make` finds both in their usual folders.
 3. Run `pre-commit install`.
 4. Run `make test lint` before you commit.
 5. Add a file in `docs/changes/` and a line in `CHANGELOG.md` for each change.

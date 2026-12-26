@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** The picture the player has chosen for the banner. It is copied into the app and stays on this device. */
 class BannerStore(private val context: Context) {
@@ -21,7 +23,7 @@ class BannerStore(private val context: Context) {
 
     /** Reads the saved picture. Call it off the main thread, like the other functions here. */
     fun load() {
-        if (file.exists()) mutable.value = BitmapFactory.decodeFile(file.path)
+        if (file.exists()) mutable.value = file.inputStream().use(BitmapFactory::decodeStream)
     }
 
     /** Returns false when the picture cannot be read or saved; the old one then stays. */
@@ -31,7 +33,8 @@ class BannerStore(private val context: Context) {
         if (picture.hasAlpha() && !picture.isTransparent()) picture.setHasAlpha(false)
         val draft = File(file.path + ".new")
         val written = draft.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        if (!written || !draft.renameTo(file)) throw IOException("Cannot save the picture")
+        if (!written) throw IOException("Cannot save the picture")
+        Files.move(draft.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
         mutable.value = picture
         true
     } catch (error: IOException) {

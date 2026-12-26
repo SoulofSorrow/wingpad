@@ -53,6 +53,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import sc.game.telemetry.v1.Api.TriggerGameActionStatus
 
@@ -541,10 +542,13 @@ class AppTest {
         val source = File(RuntimeEnvironment.getApplication().cacheDir, "own.png")
         val picture = Bitmap.createBitmap(600, 100, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.RED) }
         source.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // Robolectric cannot decode file:// pictures on Windows; the picker of Android returns content:// as well.
+        val uri = android.net.Uri.parse("content://pictures/own.png")
+        shadowOf(RuntimeEnvironment.getApplication().contentResolver).registerInputStreamSupplier(uri) { source.inputStream() }
         val store = BannerStore(RuntimeEnvironment.getApplication())
-        assertTrue(store.choose(android.net.Uri.fromFile(source)))
+        assertTrue(store.choose(uri))
         assertFalse(store.choose(android.net.Uri.fromFile(File(source.path + ".missing"))))
-        androidx.lifecycle.ViewModelProvider(screen.activity)[AppViewModel::class.java].chooseBanner(android.net.Uri.fromFile(source))
+        androidx.lifecycle.ViewModelProvider(screen.activity)[AppViewModel::class.java].chooseBanner(uri)
         advance(1_000)
         screen.onNodeWithContentDescription("Dein Banner").assertIsDisplayed()
         save("tablet-landscape-eigenes-banner")
@@ -552,7 +556,7 @@ class AppTest {
         assertFalse(store.picture.value!!.hasAlpha())
         picture.eraseColor(android.graphics.Color.TRANSPARENT)
         source.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        assertTrue(store.choose(android.net.Uri.fromFile(source)))
+        assertTrue(store.choose(uri))
         assertTrue(store.picture.value!!.hasAlpha())
         val loaded = BannerStore(RuntimeEnvironment.getApplication()).apply { load() }
         assertEquals(600, loaded.picture.value?.width)

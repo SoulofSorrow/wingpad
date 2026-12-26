@@ -2,7 +2,8 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 .DEFAULT_GOAL := help
 
-GRADLE := ./gradlew
+GRADLE := . scripts/build-env.sh && ./gradlew
+GRADLE_SDK := . scripts/build-env.sh sdk && ./gradlew
 VERSION := $(shell sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
 TAG := v$(VERSION)
 APK := app/build/outputs/apk/release/app-release.apk
@@ -15,17 +16,18 @@ help: ## Show the targets
 	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
 
 build: ## Build the release APK
-	$(GRADLE) :app:assembleRelease
+	$(GRADLE_SDK) :app:assembleRelease
 
 test: ## Run all tests
-	$(GRADLE) :core:test :app:testDebugUnitTest
+	bash scripts/build-env-test.sh
+	$(GRADLE_SDK) :core:test :app:testDebugUnitTest
 
 lint: ## Run Android lint
-	$(GRADLE) :app:lintRelease
+	$(GRADLE_SDK) :app:lintRelease
 
 install: ## Install the release APK on the connected phone
-	$(GRADLE) :app:assembleRelease
-	adb install -r $(APK)
+	$(GRADLE_SDK) :app:assembleRelease
+	. scripts/build-env.sh sdk && adb install -r $(APK)
 
 mock: ## Start a fake game for a phone in the same network
 	$(GRADLE) -q :mockserver:run --args="$(PORT) $(PASSPHRASE)"
