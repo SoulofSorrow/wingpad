@@ -10,6 +10,8 @@
 | `make install` | Builds and installs on the phone connected with `adb` |
 | `make mock PORT=2942 PASSPHRASE=demo` | Fake game on all network interfaces |
 
+`make` finds a JDK 17 or later and the Android SDK in their usual folders. Set `JAVA_HOME`, or `sdk.dir` in `local.properties`, only if yours are elsewhere. On Windows, `make` needs Git for Windows.
+
 ## Signing
 
 Without variables, the debug key of the computer signs the release build. For your own key:

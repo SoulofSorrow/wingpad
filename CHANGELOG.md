@@ -2,6 +2,12 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- `make` finds the JDK and the Android SDK by itself. Details: [docs/changes/2026-12-26-build-env.md](docs/changes/2026-12-26-build-env.md)
+
 ## [0.8.0] - 2026-12-25
 
 ### Added

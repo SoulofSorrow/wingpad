@@ -46,10 +46,9 @@ The app connects directly to the telemetry service of the game over your home ne
 
 ## Build
 
-Needs JDK 17 or later and the Android SDK (platform 37.2).
+Needs JDK 17 or later and the Android SDK (platform 37.2). `make` finds both in their usual folders.
 
 ```bash
-echo "sdk.dir=/path/to/Android/sdk" > local.properties
 make test
 make build     # app/build/outputs/apk/release/app-release.apk
 make mock      # fake game on port 2942, passphrase "demo"
