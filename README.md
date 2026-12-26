@@ -7,11 +7,11 @@ This project is unofficial and independent. It is neither endorsed nor supported
 ## What it does
 
 - **Cockpit:** heading, speed, altitude, climb, G-force, boost, shields per face, hull, fuel, warning lamps, quantum drive, weapons, power systems.
-- **Deck:** buttons for the actions the game offers, on ten editable pages. Buttons for ship systems show the real state reported by the game. The page follows what you are doing.
+- **Deck:** buttons for the actions the game offers, on nine editable pages and any number of your own (**+**). Buttons for ship systems show the real state reported by the game. The page follows what you are doing.
 - **Pilot:** location, tracked contract, credits, CrimeStat and vital signs.
 - **Split:** on tablets, cockpit and deck on one screen.
 - **Tech:** frame rate, ping, packet loss, server load and shard, with a verdict on what slows the game down.
-- **Together with WingView:** the cockpit leaves out the panels that WingView shows on the PC, and shows them again without WingView.
+- **Together with WingView:** the cockpit leaves out the panels that WingView shows on the PC, and shows them again without WingView. You can edit your own deck pages in WingView with mouse and keyboard.
 - **Alerts:** sound and a pulsing frame for missiles, hits, going down, low shields, low fuel and the end of a quantum jump.
 - **Your layout:** press **Edit** to move buttons and instruments, change their size, add or remove them, and share out the split view.
 - **Banner:** drawn for this app, or your own picture (**Settings**). The picture stays on the device.

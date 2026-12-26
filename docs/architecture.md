@@ -33,6 +33,7 @@
 
 - `WingViewLink` connects to port 2943 of the game's host and offers `onPc`, the panels the PC shows, or null without WingView. Protocol: [shared-layout.md](shared-layout.md).
 - `AppViewModel.wingView` is null in the demo, without a passphrase and with `Settings.shareLayout` off. It runs only while the app is on screen.
+- `SharedPages` in `AppViewModel` gives WingView the own pages of the deck (`DeckLayout.own`). It refuses changes while the player edits on the tablet, and drops presses for 400 ms after a change.
 - `CockpitScreen` leaves these panels out and marks them while editing. `Settings.panels` never changes because of it.
 
 ## Alerts
@@ -83,7 +84,7 @@
 
 | Task | Place |
 | --- | --- |
-| New action label | `core/src/main/resources/app/wingpad/core/actions.tsv` |
+| New action label | `core/src/main/resources/app/wingpad/core/actions.tsv`, then copy it to `assets/actions.tsv` of WingView |
 | State lamp for an action | `toggles()` in `core/src/main/kotlin/app/wingpad/core/TelemetryReducer.kt` |
 | Icon of an action | `third_party/material-design-icons/icons.tsv`, then run `import_icons.py` |
 | New instrument panel | `PanelId` in `Panels.kt`, `PanelContent()` and `label()` in `ui/CockpitScreen.kt` |

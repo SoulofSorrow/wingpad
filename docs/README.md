@@ -17,4 +17,5 @@
 | [changes/2026-12-25-shared-layout.md](changes/2026-12-25-shared-layout.md) | Panels are shared out between WingPad and WingView |
 | [changes/2026-12-26-build-env.md](changes/2026-12-26-build-env.md) | The Makefile finds the JDK and the Android SDK |
 | [changes/2026-12-26-close-connections-in-background.md](changes/2026-12-26-close-connections-in-background.md) | Connections close when the app leaves the screen |
+| [changes/2026-12-26-own-pages.md](changes/2026-12-26-own-pages.md) | Any number of own deck pages, also edited in WingView |
 | [changes/2026-12-26-banner-test-windows.md](changes/2026-12-26-banner-test-windows.md) | The banner test passes on Windows |

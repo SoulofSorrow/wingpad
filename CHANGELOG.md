@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+### Added
+
+- Any number of own deck pages: **+** adds one, and WingView edits them on the PC. Details: [docs/changes/2026-12-26-own-pages.md](docs/changes/2026-12-26-own-pages.md)
+
 ### Changed
 
 - `make` finds the JDK and the Android SDK by itself. Details: [docs/changes/2026-12-26-build-env.md](docs/changes/2026-12-26-build-env.md)
